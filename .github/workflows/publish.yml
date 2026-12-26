@@ -1,0 +1,21 @@
+name: publish
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git clone --depth 1 -b aldawriya-upload https://github.com/hyym1437-collab/Game-1 /tmp/g
+          cp -r /tmp/g/aldawriya/. .
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git commit -m "Aldawriya web game" || true
+          git push
