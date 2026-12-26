@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>الدورية</title>
+<meta name="claude:search" content="الدورية: a realistic 3D open-world police patrol game in Arabic, played in the browser alone or with friends in room codes. You pick a job (reception, vehicle checkpoint, patrol or rapid response), gather in a lobby, drive patrol cars, answer calls, search cars, chase robbers and storm hideouts; taxis carry people around the city, robot teammates fill the empty jobs and answer on an in-game phone. Similar to police simulators and city roleplay games.">
+<meta property="og:title" content="الدورية · لعبة HUSSAIN"><meta property="og:description" content="أنت الشرطي في مدينة مفتوحة. العبها مع أصحابك من المتصفح."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 4v9c0 8-5 12-12 15C9 27 4 23 4 15V6z' fill='%23164a9c'/%3E%3Cpath d='M16 9l2 5h5l-4 3 1.500 5-4.500-3-4.500 3 1.500-5-4-3h5z' fill='%23e9b949'/%3E%3C/svg%3E"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#0e1418;--pan:#10181dd9;--line:#ffffff24;--tx:#f5f3ee;--mut:#c3cacd;--blue:#2a6fdb;--red:#e0402f;--gold:#e9b949}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#0e1418;color:var(--tx);font:500 16px/1.5 Alexandria,Tahoma,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;border-radius:10px;min-height:46px;padding:8px 18px;background:#ffffff1c;transition:background .15s}button:hover{background:#ffffff30}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8fc0ff;outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+.go{background:var(--blue);font-weight:700}.go:hover{background:#3d80e8}
+input[type=text],select{background:#00000059;border:1px solid var(--line);border-radius:10px;min-height:46px;padding:8px 14px;width:100%}
+.scr{position:fixed;inset:0;display:flex;align-items:stretch;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));pointer-events:none}
+.scr>*{pointer-events:auto}
+.card{background:var(--pan);border-radius:18px;padding:24px;width:min(400px,100%);display:flex;flex-direction:column;gap:14px;margin-block:auto;max-height:100%;overflow:auto}
+h1{font-weight:800;font-size:clamp(44px,7vw,68px);line-height:1.15;margin:0}h2{font-size:24px;line-height:1.3;margin:0;font-weight:700}p{margin:0}.mut{color:var(--mut);font-size:15px}.row{display:flex;gap:10px;align-items:center}.row>.grow{flex:1}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}#pick button{padding:10px;font-weight:700;line-height:1.35}#pick button:last-child{grid-column:1/-1}#pick em{font-style:normal;font-weight:500;font-size:13px;opacity:.85;white-space:nowrap}#pick span{display:block;font-weight:500;font-size:13px;opacity:.85}
+</style></head><body>
+<canvas id="c"></canvas>
+<style>#load{background:#0e1418;z-index:9;align-items:center;justify-content:center;text-align:center;flex-direction:column;gap:14px}#load i{display:block;width:min(320px,70vw);height:8px;border-radius:4px;background:#ffffff1f;overflow:hidden}#load b{display:block;height:100%;width:0;background:var(--blue)}</style>
+<div id="load" class="scr"><h1>الدورية</h1><p id="ltx">نجهّز المدينة…</p><i><b id="lbar"></b></i></div>
+<div id="menu" class="scr" hidden><div class="card">
+ <div><p class="mut">لعبة HUSSAIN</p><h1>الدورية</h1></div>
+ <p>أنت الشرطي. المدينة كلها تنتظرك.</p>
+ <label>اسمك<input type="text" id="name" maxlength="16" autocomplete="off"></label>
+ <button class="go" id="mk">سوّ غرفة لأصحابك</button>
+ <div class="row"><input class="grow" type="text" id="code" maxlength="4" placeholder="كود الغرفة" autocomplete="off" autocapitalize="characters" dir="ltr" style="text-align:center"><button id="jn">ادخل</button></div>
+ <div id="open" hidden><p class="mut">غرف مفتوحة الآن</p><div id="olist" class="row" style="flex-wrap:wrap"></div></div>
+ <button id="solo">العب لحالك</button>
+ <p class="mut" id="nst" role="status">نتصل بالغرف…</p>
+ <div class="row"><button class="grow setb">الإعدادات</button><button id="full2">ملء الشاشة</button></div>
+</div></div>
+<div id="lobby" class="scr" hidden><div class="card">
+ <div class="row"><div class="grow"><p class="mut" id="rl">كود الغرفة</p><h2 id="rc" dir="ltr" style="font-size:40px;text-align:right;letter-spacing:.08em"></h2></div><button id="cp">انسخ الرابط</button></div>
+ <p class="mut" id="how">أرسل رابط الغرفة لأصحابك، يفتحونه ويدخلون معك على طول.</p>
+ <div><p class="mut">وش تبي تشتغل اليوم؟</p><div id="pick"></div><p id="full" role="status" style="color:#ffc48a;font-size:15px"></p></div>
+ <div><p class="mut" id="cnt"></p><div id="plist" style="display:grid;gap:6px;max-height:120px;overflow:auto"></div><p class="mut">الوظائف الناقصة يعبّيها زملاء روبوتات.</p></div>
+ <button class="go" id="st">ابدأ الدوام</button>
+ <div class="row"><button class="grow setb">الإعدادات</button><button id="lv">اطلع</button></div>
+</div></div>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #000c}
+#hud .b{pointer-events:auto}
+#rank{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));text-align:right}#rank b{font-size:22px;display:block;line-height:1.3}#pts{font-size:28px;font-weight:800;line-height:1.2;color:#fff}
+#prog{width:170px;height:5px;border-radius:3px;background:#0007;overflow:hidden}#prog i{display:block;height:100%;background:var(--gold)}
+#top{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:flex;gap:8px}#top button{background:var(--pan);padding:8px 14px}
+#disp{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--pan);border-radius:12px;padding:10px 18px;display:flex;gap:14px;align-items:center;max-width:46vw}#disp svg{flex:none;width:30px;height:30px}#disp b{display:block;line-height:1.35}#disp span{font-size:14px;color:var(--mut)}
+#mini{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:190px;height:190px;border-radius:50%;border:3px solid #ffffffd0;background:#777}
+#act{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px}#who{font-weight:700;font-size:18px;max-width:min(620px,92vw);text-align:center;text-wrap:balance}#chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#chips button{background:var(--pan);pointer-events:auto;white-space:nowrap}#chips button.m{background:var(--blue)}kbd{font:700 13px Arial;background:#fff;color:#111;border-radius:5px;padding:3px 8px;margin-inline-end:8px;text-shadow:none}
+#log{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));width:min(330px,42vw);display:flex;flex-direction:column;gap:4px;font-size:15px}#log div{background:#0b1115a8;border-radius:8px;padding:4px 10px;width:fit-content;max-width:100%;overflow-wrap:anywhere;user-select:text}#log b{color:#9cc4ff}
+#say{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:min(330px,42vw);pointer-events:auto;background:#10181d}
+#toast{position:absolute;top:24%;left:50%;transform:translateX(-50%);text-align:center;font-size:24px;font-weight:700;width:min(560px,86vw);transition:opacity .3s;opacity:0}#toast.bad{color:#ffb2a6}
+#stam{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:200px;height:4px;border-radius:2px;background:#0006;overflow:hidden}#stam i{display:block;height:100%;background:#fff}
+#spd{position:absolute;right:calc(max(16px,env(safe-area-inset-right)) + 206px);bottom:24px;font-size:36px;font-weight:800;line-height:1}#spd small{font-size:14px;font-weight:500}
+#lab{position:absolute;inset:0;overflow:hidden}#lab div{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;font-weight:600;text-align:center}#lab .q{background:#fffffff2;color:#12181b;border-radius:12px;padding:6px 12px;text-shadow:none;white-space:normal;width:max-content;max-width:230px;font-size:15px}#lab .s{background:var(--red);border-radius:7px;padding:2px 10px}
+#dot{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px;border-radius:50%;background:#fffc}
+#fps{position:absolute;top:70px;left:18px;font:600 14px Arial}
+#joy{position:absolute;left:24px;bottom:calc(24px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;background:#0e141866;border:2px solid #fff5}#joy i{position:absolute;left:38px;top:38px;width:54px;height:54px;border-radius:50%;background:#fffb}
+#tb{position:absolute;right:18px;bottom:calc(22px + env(safe-area-inset-bottom));display:grid;grid-template-columns:76px 76px;gap:10px}#tb button{height:76px;border-radius:50%;padding:0;background:var(--pan);font-weight:700;pointer-events:auto;touch-action:none}#tb .go{background:var(--blue)}
+.touch #mini{width:112px;height:112px;bottom:auto;top:calc(104px + env(safe-area-inset-top))}.touch #log{bottom:auto;top:calc(76px + env(safe-area-inset-top));font-size:14px}.touch #say{bottom:auto;top:calc(76px + env(safe-area-inset-top));z-index:2}.touch kbd{display:none}.touch #spd{right:190px}.touch #act{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 380px)}
+@media(max-height:450px){.touch #mini{width:92px;height:92px;top:96px}.touch #tb{grid-template-columns:68px 68px;gap:8px;bottom:14px}.touch #tb button{height:68px;min-height:0}}
+@media(max-width:720px){#disp{top:calc(66px + env(safe-area-inset-top));max-width:62vw;padding:8px 12px;font-size:14px}.touch #log,.touch #say{top:calc(140px + env(safe-area-inset-top))}.touch #act{bottom:calc(200px + env(safe-area-inset-bottom));max-width:94vw}.touch #spd{right:auto;left:50%;transform:translateX(-50%);bottom:60px}#toast{font-size:20px}#log{width:58vw}#rank b{font-size:18px}#mini{width:130px;height:130px}#spd{right:160px}}
+.touch #wp{bottom:calc(196px + env(safe-area-inset-bottom));right:18px;left:auto}
+#red{position:absolute;inset:0;opacity:0;background:radial-gradient(circle,#0000 45%,#b3120ccc)}
+#hp{width:170px;height:7px;border-radius:4px;background:#0008;overflow:hidden;margin-top:8px}#hp i{display:block;height:100%;background:#46b36b}
+#wp{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 200px);background:var(--pan);pointer-events:auto;font-weight:700}
+#pb{position:relative}#pn{position:absolute;top:-7px;left:-7px;min-width:22px;height:22px;border-radius:11px;background:var(--red);font:700 13px/22px Arial;padding:0 6px;text-shadow:none}
+#ptoast{position:absolute;left:max(16px,env(safe-area-inset-left));top:calc(72px + env(safe-area-inset-top));max-width:min(340px,60vw);background:#f4f6f8;color:#12181b;text-shadow:none;border-radius:12px;padding:8px 14px;font-size:15px;opacity:0;transition:opacity .25s}
+#phone{position:fixed;left:max(16px,env(safe-area-inset-left));top:calc(72px + env(safe-area-inset-top));bottom:max(16px,env(safe-area-inset-bottom));width:min(340px,calc(100vw - 32px));max-height:640px;background:#0b0e10;border:3px solid #3a4248;border-radius:32px;padding:14px;display:flex;flex-direction:column;gap:10px;z-index:4}
+#msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:60px}#msgs div{background:#242c32;border-radius:14px;padding:7px 12px;width:fit-content;max-width:88%;font-size:15px;overflow-wrap:anywhere}#msgs b{display:block;font-size:13px;color:#8fc0ff}#msgs .me{background:#1f5bb8;align-self:flex-end}#msgs .me b{color:#dbe8ff}
+#quick{display:flex;gap:6px;overflow-x:auto;flex:none}#quick button{flex:none;font-size:14px;min-height:44px;padding:6px 12px}
+@media(max-height:450px){.touch #wp{bottom:162px}.touch #mini{top:90px}}
+@media(max-width:720px){#wp{bottom:24px}.touch #wp{right:auto;left:24px;bottom:calc(166px + env(safe-area-inset-bottom))}#top{gap:6px}#top button{padding:8px 10px;font-size:14px}#rank{top:calc(68px + env(safe-area-inset-top))}#prog,#hp{width:120px;margin-inline-start:0}.touch #mini,#mini{top:calc(160px + env(safe-area-inset-top));bottom:auto}#disp{left:max(16px,env(safe-area-inset-left));transform:none;max-width:54vw}.touch #act{bottom:calc(224px + env(safe-area-inset-bottom))}#ptoast{top:calc(140px + env(safe-area-inset-top))}}
+.over{position:fixed;inset:0;background:#070b0dcc;display:grid;place-items:center;padding:16px;z-index:5}.over>.card{width:min(620px,100%);background:#141d23;max-height:calc(100% - 8px)}
+#map canvas{width:min(100%,calc(100vh - 170px));aspect-ratio:1;border-radius:12px;margin-inline:auto;display:block}
+#sets label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px;align-items:center;min-height:44px}#sets input[type=range]{width:100%;accent-color:var(--blue);height:30px}#sets input[type=checkbox]{width:26px;height:26px;accent-color:var(--blue);justify-self:start}
+#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px;font-size:15px}
+</style>
+<div id="hud" hidden>
+ <div id="lab"></div><div id="dot"></div>
+ <div id="rank"><b id="rk"></b><div id="pts"></div><div id="prog"><i></i></div><div id="hp"><i></i></div></div>
+ <div id="top"><button class="b setb">الإعدادات</button><button class="b" id="mb">الخريطة</button><button class="b" id="pb">الجوال<i id="pn" hidden style="font-style:normal"></i></button><button class="b" id="cb">كلّم الناس</button></div><div id="ptoast"></div><div id="red"></div>
+ <div id="disp" hidden><svg viewBox="-12 -12 24 24"><path id="arr" d="M0-10 7 8 0 4-7 8Z" fill="#e0402f"/></svg><div><b id="dt"></b><span id="ds"></span></div></div>
+ <div id="toast" role="status"></div><div id="fps" hidden></div>
+ <div id="log"></div><input id="say" type="text" maxlength="100" placeholder="كلّم الناس اللي حولك ثم Enter" autocomplete="off" hidden>
+ <canvas id="mini" width="380" height="380"></canvas>
+ <button id="wp"><kbd>Q</kbd><span id="wpt"></span></button><div id="spd" hidden dir="ltr"></div><div id="act"><div id="who"></div><div id="chips"></div></div><div id="stam"><i></i></div>
+ <div id="joy" hidden><i></i></div><div id="tb" hidden><button data-k="F">سلاح</button><button data-k="1">قف!</button><button data-k="run">ركض</button><button class="go" data-k="E">تفاعل</button></div>
+</div>
+<div id="phone" hidden><div class="row"><h2 class="grow" style="font-size:19px">جروب المركز</h2><button id="px">سكّر</button></div><div id="msgs"></div><p id="ptyp" class="mut" hidden style="font-size:14px">يكتب…</p><div id="quick"></div><div class="row"><input class="grow" type="text" id="pin" maxlength="140" placeholder="اكتب للفريق" autocomplete="off"><button class="go" id="psn">أرسل</button></div></div>
+<div id="map" class="over" hidden><div class="card"><div class="row"><h2 class="grow">خريطة المدينة</h2><button data-x="map">سكّر</button></div><canvas width="1000" height="1000"></canvas><p class="mut">الأزرق: أنت وفريقك. الأحمر: البلاغات. البرتقالي: نقاط التفتيش. الأصفر: التكاسي. اضغط على مكان عشان تحط علامة.</p></div></div>
+<div id="sets" class="over" hidden><div class="card"><div class="row"><h2 class="grow">الإعدادات</h2><button data-x="sets" class="go">تم</button></div>
+ <h2>الصورة</h2>
+ <label>الدقة والجودة<select id="s_q"><option value="auto">تلقائي</option><option value="0">منخفض</option><option value="1">متوسط</option><option value="2">عالي</option><option value="3">أقصى جودة</option></select></label>
+ <label>وضوح الشاشة<input type="range" id="s_res" min="40" max="150" step="5"></label>
+ <label>الظلال<select id="s_sh"><option value="0">بدون</option><option value="1">متوسطة</option><option value="2">عالية</option></select></label>
+ <label>مدى الرؤية<input type="range" id="s_far" min="80" max="600" step="20"></label>
+ <label>السطوع<input type="range" id="s_br" min="50" max="160" step="5"></label>
+ <label>زاوية الكاميرا<input type="range" id="s_fov" min="50" max="95" step="1"></label>
+ <label>عرض عدد الإطارات<input type="checkbox" id="s_fps"></label>
+ <h2>الصوت</h2>
+ <label>الصوت العام<input type="range" id="s_v" min="0" max="100"></label>
+ <label>المؤثرات<input type="range" id="s_vf" min="0" max="100"></label>
+ <label>صفارة الدورية<input type="range" id="s_vs" min="0" max="100"></label>
+ <label>أجواء المدينة<input type="range" id="s_va" min="0" max="100"></label>
+ <h2>التحكم</h2>
+ <label>تحريك الكاميرا<select id="s_cam"><option value="hold">بس لما أضغط الماوس</option><option value="free">مع أي حركة للماوس</option></select></label>
+ <label>سرعة الكاميرا<input type="range" id="s_ms" min="20" max="250"></label>
+ <label>عكس الكاميرا فوق وتحت<input type="checkbox" id="s_inv"></label>
+ <div id="keys"></div>
+ <button id="role" hidden>غيّر وظيفتك</button>
+ <button id="quit" hidden>اطلع من اللعبة</button>
+ <p class="mut">الشخصيات من مكتبة Microsoft Rocketbox (رخصة MIT). في الغرف يتصل جهازك مباشرة بأجهزة أصحابك، فلا تدخل إلا مع ناس تعرفهم.</p>
+</div></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script src="./lib/peerjs.min.js"></script>
+<script src="./net.js"></script>
+<script type="module" src="./game.js"></script>
+</body></html>
