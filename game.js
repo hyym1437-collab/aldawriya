@@ -78,7 +78,7 @@ const doAct=(...a)=>{if(host)act(me,a,out);else emit(['A',...a])};
 const out=(...a)=>emit(['H',...a]);
 const say=t=>{const q=smart();emit(['C',t,q?1:0]);if(q)npcReply(t)};
 function got(from,a){const p=pl.get(from);if(!p||!Array.isArray(a))return;
-  if(a[0]=='C'){const t=String(a[1]).slice(0,100);if(p.me)chat(p.name,t);p.bub=[t,performance.now()+6500];if(host)act(p,['talk',t,a[2]?1:0],out);return}
+  if(a[0]=='C'){const t=String(a[1]).slice(0,100);if(p.me)chat(p.name,t);p.bub=[t,performance.now()+6500];if(host){if(orderOf(t)&&a2(p)<0)act(p,['phone',t],out);else act(p,['talk',t,a[2]?1:0],out)}return}
   if(a[0]=='N'){const n=S.npc[a[1]];if(n){n.bub=[String(a[2]).slice(0,170),performance.now()+4000+String(a[2]).length*55];if(D(n,me)<10)chat(nameOf(n.i),n.bub[0])}return}
   if(a[0]=='B'){phoneMsg(String(a[1]).slice(0,20),String(a[2]).slice(0,170));return}
   if(a[0]=='P'){phoneMsg(p.name,String(a[1]).slice(0,140),p.me);if(host&&!a[2])act(p,['phone',String(a[1]).slice(0,140)],out);return}
