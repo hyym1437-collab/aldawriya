@@ -70,6 +70,7 @@ function blocks(){
     const K=i+','+j;
     if(K=='2,2'){station(x,z);continue}
     if(K=='3,2'){gov(x,z);continue}
+    if(K=='1,2'){hospital(x,z);continue}
     if(K=='3,3'||K=='0,5'){park(x,z,K=='0,5');continue}
     for(let a=0;a<2;a++)for(let b=0;b<2;b++){const lx=x+10.5+a*19,lz=z+10.5+b*19,s=shopAt[K+','+a+','+b],d=b?1:-1;
       if(s){shop(s[1],s[2],s[3],s[4],lx,lz,d,s[5],s[6]);upper(lx,lz,15,15,4.45,3.3*(1+((rnd()*4)|0)))}
@@ -109,6 +110,13 @@ function den(name,cx,cz,d){const y=.15,h=4.3,W=15,D=15,wl='#a99c88',i=dens.lengt
   dens.push({i,name,x:cx,z:cz,d,s,dx:cx,dz:cz+d*(D/2-.2),ox:cx,oz:cz+d*(D/2+2.2),g:[[cx-3.6,cz+d*1.7],[cx+4,cz-d*3],[cx-1.8,cz-d*5.4],[cx+3.8,cz+d*4.6]],open:0})}
 export function setDoor(i,o){const q=dens[i];if(!q||q.open==o)return;q.open=o;q.s.y0=o?99:0;for(let x=ci(q.s.x0);x<=ci(q.s.x1);x++)for(let z=ci(q.s.z0);z<=ci(q.s.z1);z++)wall[z*G+x]=o?0:1;if(q.o)q.o.rotation.y=o?-q.d*1.9:0}
 const denAt={'4,0,0,1':'بيت الحي الشمالي','0,4,1,1':'مستودع الغرب','5,5,0,0':'شقة الحي الجنوبي'};
+function hospital(x,z){const cx=x+20,cz=z+10;
+  box('plaster',cx,.15,cz,34,4.3,14.6,'#dfe6e6',{solid:1});box('fb',cx,4.45,cz,34,13.2,14.6,'#f2f7f7',{solid:1});box('plaster',cx,17.65,cz,34.6,.7,15.2,'#eef0ee');for(const s of[-1,1])box('plaster',cx+s*14.5,.15,cz+.2,5.5,18.6,15.4,'#eef0ee',{solid:1});
+  for(let q=0;q<6;q++){if(q==2||q==3)continue;box('glass',cx-10+q*4,.9,cz+7.36,3.2,2.8,.08,'#8fa8b0')}box('metal',cx,.15,cz+7.36,6.4,3.4,.1,'#2b2e31');box('glass',cx,.25,cz+7.42,6,3.2,.06,'#a9c3c9');
+  box('plaster',cx,4.0,cz+9.6,12,.4,5.4,'#2f8f7a');for(const s of[-1,1])cyl('plaster',cx+s*5.4,.15,cz+11.7,.2,.2,3.9,'#eef0ee');
+  box('flat',cx,5.2,cz+7.45,15,1.9,.3,'#1f7f6c');sign('مستشفى المدينة',cx,6.15,cz+7.63,0,14.4,1.75,'#1f7f6c','#ffffff','CITY HOSPITAL');sign('الإسعاف والطوارئ',cx,4.2,cz+12.33,0,7,.62,'#c22f2a','#ffffff');
+  flat('asphalt',cx,.17,z+29.5,38,15,'#e2e2e2');for(let q=0;q<9;q++)flat('flat',cx-14+q*3.5,.185,z+30,.12,5.6,'#f2f2f2');
+  spots.hosp={x:cx,z:z+20.6};spots.acars=[];for(const q of[3,4])spots.acars.push([cx-12.25+q*3.5,z+30,0]);spots.ucars=[0,1,6,7].map(q=>[cx-12.25+q*3.5,z+30,0])}
 function gov(x,z){const cx=x+20,cz=z+11;
   shop('gov','خزينة الحكومة','',5000,cx,z+10.5,1,'#6d5a34','#fff6df');
   for(const s of[-1,1]){box('fa',cx+s*12.2,.15,cz-.5,9.2,13.2,15,'#fbf4e6',{solid:1})}
@@ -241,7 +249,7 @@ export function makeWheels(scene,count){
   const g=new T.BufferGeometry(),o={position:[],normal:[],color:[]};for(let[q,c]of parts){c=new T.Color(c);q=q.index?q.toNonIndexed():q;for(const v of q.attributes.position.array)o.position.push(v);for(const v of q.attributes.normal.array)o.normal.push(v);for(let i=0;i<q.attributes.position.count;i++)o.color.push(c.r,c.g,c.b)}for(const k in o)g.setAttribute(k,new T.Float32BufferAttribute(o[k],3));
   const m=new T.InstancedMesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.35}),count*4);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);return m}
 let cm;
-export function makeCar(color,police,taxi,suv){const van=police==2;suv=suv||van?1:0;
+export function makeCar(color,police,taxi,suv,amb){const van=police==2;if(amb)suv=1;suv=suv||van?1:0;
   carG[suv]??=carGeo(suv);cm??={glass:new T.MeshStandardMaterial({color:'#0d1518',roughness:.03,metalness:.25,envMapIntensity:1.5,transparent:true,opacity:.62,side:T.DoubleSide,depthWrite:false}),dark:new T.MeshStandardMaterial({color:'#121314',roughness:.7,side:T.DoubleSide}),inn:new T.MeshStandardMaterial({color:'#26262a',roughness:.9}),driver:new T.MeshStandardMaterial({vertexColors:true,roughness:.8}),plate:new T.MeshStandardMaterial({color:'#e9e9e4',roughness:.5}),rim:new T.MeshStandardMaterial({color:'#c4c8cb',roughness:.22,metalness:.95}),head:new T.MeshStandardMaterial({color:'#8d9aa3',emissive:'#fff4dc',emissiveIntensity:.12,roughness:.04,metalness:.5}),tail:new T.MeshStandardMaterial({color:'#6d0b0b',emissive:'#7a0808',emissiveIntensity:.35,roughness:.12}),brk:new T.MeshStandardMaterial({color:'#b01212',emissive:'#ff1f14',emissiveIntensity:2.6,roughness:.12}),
     red:new T.MeshStandardMaterial({color:'#8c1010',emissive:'#ff1a12',emissiveIntensity:.2}),blue:new T.MeshStandardMaterial({color:'#10308c',emissive:'#1a56ff',emissiveIntensity:.2}),paint:{}};
   const g=new T.Group(),b0=new T.Group(),pm=cm.paint[color]??=new T.MeshPhysicalMaterial({color,roughness:.34,metalness:.3,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:1.15,side:T.DoubleSide});g.add(b0);g.body=b0;g.cm=cm;
@@ -249,6 +257,9 @@ export function makeCar(color,police,taxi,suv){const van=police==2;suv=suv||van?
   const dy=suv?.1:0,ry=suv?1.78:1.49,rz=suv?-.5:-.35,add=o=>{b0.add(o);return o};
   if(taxi){cm.tx??=(()=>{const t=textTex('تكسي','#1a1a1a','#ffd23c',256,96);return new T.MeshStandardMaterial({map:t,emissive:'#fff',emissiveMap:t,emissiveIntensity:.5})})();const b=add(new T.Mesh(new T.BoxGeometry(.62,.2,.2),cm.dark));b.position.set(0,ry+.1,rz);for(const s of[1,-1]){const f=add(new T.Mesh(new T.PlaneGeometry(.58,.19),cm.tx));f.position.set(0,ry+.1,rz+s*.103);f.rotation.y=s>0?0:Math.PI}
     for(const s of[-1,1]){const f=add(new T.Mesh(new T.PlaneGeometry(.66,.2),cm.tx));f.position.set(s*.922,.7,.3);f.rotation.y=s*Math.PI/2}}
+  if(amb){cm.am??=(()=>{const c=document.createElement('canvas');c.width=1024;c.height=170;const x=c.getContext('2d');x.fillStyle='#c5281f';x.fillRect(0,18,1024,134);x.fillStyle='#fff';x.font='800 104px Alexandria,Tahoma';x.textAlign='center';x.textBaseline='middle';x.fillText('إسعاف',690,88);x.font='700 58px Arial';x.fillText('AMBULANCE',270,92);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return new T.MeshStandardMaterial({map:t,roughness:.35})})();
+    const bx=add(new T.Mesh(new T.BoxGeometry(1.66,.52,2.15),pm));bx.position.set(0,1.93,-.95);bx.castShadow=true;for(const s of[-1,1]){let d=add(new T.Mesh(new T.PlaneGeometry(2.0,.33),cm.am));d.position.set(s*.835,1.93,-.95);d.rotation.y=s*Math.PI/2;d=add(new T.Mesh(new T.PlaneGeometry(1.88,.31),cm.am));d.position.set(s*.922,.78,.02);d.rotation.y=s*Math.PI/2}
+    g.bar=[];for(const s of[-1,1])for(const z of[.2,-2.0]){const l=add(new T.Mesh(new T.BoxGeometry(.34,.13,.2),cm.red.clone()));l.position.set(s*.55,z>0?2.26:2.26,z>0?0:-1.9);g.bar.push(l.material)}}
   if(police){
     if(!cm.dec){const c=document.createElement('canvas');c.width=1024;c.height=160;const x=c.getContext('2d');x.fillStyle='#164a9c';x.beginPath();x.moveTo(0,40);x.lineTo(1024,10);x.lineTo(1024,150);x.lineTo(0,150);x.fill();x.fillStyle='#d8a72c';x.fillRect(0,140,1024,12);x.fillStyle='#fff';x.font='800 96px Alexandria,Tahoma';x.textAlign='center';x.textBaseline='middle';x.fillText('الشرطة',600,84);x.font='700 40px Arial';x.fillText('POLICE',250,92);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;cm.dec=new T.MeshStandardMaterial({map:t,transparent:true,roughness:.35,polygonOffset:true,polygonOffsetFactor:-2})}
     for(const s of[-1,1]){const d=add(new T.Mesh(new T.PlaneGeometry(1.88,.29),cm.dec));d.position.set(s*.922,.68+dy,.02);d.rotation.y=s*Math.PI/2}
@@ -260,4 +271,4 @@ export function makeCar(color,police,taxi,suv){const van=police==2;suv=suv||van?
 export function mapCanvas(px){const S=px/(2*H),c=document.createElement('canvas');c.width=c.height=px;const g=c.getContext('2d'),X=v=>(v+H)*S;g.fillStyle='#8d9498';g.fillRect(0,0,px,px);
   for(let i=0;i<N;i++)for(let j=0;j<N;j++){const K=i+','+j;g.fillStyle=K=='3,3'||K=='0,5'?'#a9c48f':'#e9e4d8';g.fillRect(X(bm(i)),X(bm(j)),B*S,B*S)}
   g.fillStyle='#c9c1b0';for(const s of solids)if(s.y1>5&&s.y0<5)g.fillRect(X(s.x0),X(s.z0),(s.x1-s.x0)*S,(s.z1-s.z0)*S);
-  g.fillStyle='#2f6fd0';g.fillRect(X(bm(2)+3),X(bm(2)+3),34*S,15*S);return c}
+  g.fillStyle='#1f7f6c';g.fillRect(X(bm(1)+3),X(bm(2)+3),34*S,15*S);g.fillStyle='#2f6fd0';g.fillRect(X(bm(2)+3),X(bm(2)+3),34*S,15*S);return c}

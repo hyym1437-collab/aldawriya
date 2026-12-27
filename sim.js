@@ -2,7 +2,7 @@
 // everybody else receives pack() and applies it with unpack().
 import {P,R,H,N,rc,bm,shops,spots,walk,road,wall,path,clear,slide} from './world.js';
 import{advance,spawn,respawn,roam,route,goal,rejoin,free}from'./traffic.js';
-export const NPC=42,KEEP=()=>shops.length;
+export const NPC=56,KEEP=()=>shops.length;
 export const ST={walk:0,stop:1,panic:2,hands:3,act:4,run:5,down:6,cuff:7,incar:8,stand:9,go:10,hid:12,guard:13,visit:14,taxi:15};
 export const S={npc:[],cars:[],cr:[],bot:[],sq:[],cp:[],raid:null,t:0};
 let cid=1,nextCrime=9;
@@ -18,10 +18,12 @@ export function init(){
   S.npc=[];S.cars=[];S.cr=[];S.cp=[];S.raid=null;nextCrime=9;
   shops.forEach((s,i)=>S.npc.push({i,x:s.kx,z:s.kz,r:s.d>0?0:Math.PI,st:9,o:'',w:0,t:0,keep:i}));
   while(S.npc.length<NPC){const n={i:S.npc.length,r:0};place(n);S.npc.push(n)}
-  [...spots.pcars,...spots.curb].forEach(([x,z,r],i)=>S.cars.push({i,k:i==5||i==6?2:1,x,z,r,v:0,d:'',hx:x,hz:z,hr:r,idle:0,s:0}));
+  [...spots.pcars,...spots.curb].forEach(([x,z,r],i)=>S.cars.push({i,k:i==5||i==6?2:1,x,z,r:i<7?Math.PI:r,v:0,d:'',hx:x,hz:z,hr:i<7?Math.PI:r,idle:0,s:0}));
   for(let q=0;q<13;q++){const c={i:S.cars.length,k:0,ai:1,hot:rnd()<.22?1:0,v:0,d:'',s:0};c.x=c.z=999;S.cars.push(c);respawn(c,S.cars,[])}
   for(let q=0;q<5;q++){const c={i:S.cars.length,k:0,ai:1,tax:1,hot:0,v:0,d:'',s:0,hold:0,ft:3+q*4};c.x=c.z=999;S.cars.push(c);respawn(c,S.cars,[])}
   for(let q=0;q<6;q++){const v=q%2,i=1+ri(N-1),j=ri(N),a=rc(i)+5.7,b=bm(j)+12+ri(16);S.cars.push({i:S.cars.length,k:0,x:v?b:a,z:v?a:b,r:v?-Math.PI/2:Math.PI,v:0,d:'',s:0,pk:1})}
+  // new kinds of car go last so every index before stays put: ambulances, then unmarked police cars
+  const add=(l,o)=>l.forEach(([x,z,r])=>S.cars.push({i:S.cars.length,k:0,bi:1,bj:2,x,z,r:Math.PI,v:0,d:'',s:0,hx:x,hz:z,hr:Math.PI,idle:0,...o}));S.amb0=S.cars.length;add(spots.acars,{amb:1,rs:1});S.und0=S.cars.length;add(spots.ucars,{k:1,und:1});
 }
 const ang=(a,b)=>{let d=(b-a)%6.2832;if(d>Math.PI)d-=6.2832;if(d<-Math.PI)d+=6.2832;return d};
 export const turn=(a,b,k)=>a+ang(a,b)*Math.min(1,k);
@@ -39,25 +41,27 @@ export const see=(p,n,r)=>D(p,n)<r&&clear(wall,p.x,p.z,n.x,n.z,1);
 // ---------- crimes
 export const KIND={shop:'سرقة محل',mug:'سلب شخص في الشارع'};
 const RW={shop:300,mug:200};
+export const GANG=['عصابة الليل','عصابة الذيب الأسود','عصابة العقرب','عصابة الظل','عصابة الرماد'];
+export const gangs=()=>[...new Set(S.cr.map(c=>c.g))];
+// robberies come in gangs: four at a shop (eight on a big job), two in the street. Every member is a crime record of his own, sharing g
 export function crime(pl){
-  const ps=[...pl.values()].filter(p=>p.on);if(!ps.length)return;const a=ps[ri(ps.length)];
-  const cand=S.npc.filter(n=>n.st==0&&D(n,a)>32&&D(n,a)<150);if(!cand.length)return;const n=cand[ri(cand.length)],busy=new Set(S.cr.map(c=>c.tg));
-  let k=rnd()<.55?'shop':'mug';const c={id:cid++,k,n:n.i,s:0,t:0,seen:0,x:n.x,z:n.z,rep:0};
-  if(k=='shop'){const l=shops.map((s,i)=>[D(s,n),i]).filter(q=>!busy.has('s'+q[1])).sort((x,y)=>x[0]-y[0]).slice(0,3);if(!l.length)return;const i=l[ri(l.length)][1];c.tg='s'+i;c.shop=i;c.x=shops[i].fx;c.z=shops[i].fz}
-  if(k=='mug'){const v=S.npc.filter(q=>q.st==0&&q!=n).sort((x,y)=>D(x,n)-D(y,n))[0];if(!v||D(v,n)>60)return;c.v=v.i;c.tg='n'+v.i}
-  n.arm=k=='shop'&&rnd()<.4?1:0;n.hp=2;
-  n.st=10;n.c=c.id;n.w=1;n.pa=null;S.cr.push(c)}
+  const ps=[...pl.values()].filter(p=>p.on);if(!ps.length||S.cr.length>16)return;const a=ps[ri(ps.length)],k=rnd()<.65?'shop':'mug',busy=new Set(S.cr.map(c=>c.tg)),size=k=='shop'?rnd()<.3?8:4:2;
+  const base=S.npc.filter(n=>n.st==0&&D(n,a)>32&&D(n,a)<150);if(!base.length)return;const lead=base[ri(base.length)];let tg,shop,v,at=lead;
+  if(k=='shop'){const l=shops.map((q,i)=>[D(q,lead),i]).filter(q=>!busy.has('s'+q[1])).sort((x,y)=>x[0]-y[0]).slice(0,3);if(!l.length)return;shop=l[ri(l.length)][1];tg='s'+shop;at={x:shops[shop].fx,z:shops[shop].fz}}
+  else{v=S.npc.filter(q=>q.st==0&&q!=lead).sort((x,y)=>D(x,lead)-D(y,lead))[0];if(!v||D(v,lead)>60)return;tg='n'+v.i}
+  const team=S.npc.filter(n=>n.st==0&&n!=v&&n.keep==null&&!ps.some(p=>D(p,n)<20)).sort((x,y)=>D(x,at)-D(y,at)).slice(0,size),g=cid,gn=ri(GANG.length);
+  team.forEach((n,m)=>{S.cr.push({id:cid++,g,gn,m,k,n:n.i,s:0,t:0,seen:0,x:at.x,z:at.z,rep:0,tg,shop,v:v?.i});n.st=10;n.c=cid-1;n.w=1;n.pa=null;n.life=0;n.arm=k=='shop'&&rnd()<.5?1:0;n.hp=2;n.tried=0})}
 export const crimeOf=n=>S.cr.find(c=>c.n==n.i);
 export function endCrime(n){S.cr=S.cr.filter(c=>c.n!=n.i);n.c=0}
-export function report(c,out,txt){if(c.rep)return;c.rep=1;out('disp',c.id,c.k,c.shop??-1,txt||'')}
+export function report(c,out){if(c.rep)return;const t=S.cr.filter(q=>q.g==c.g);for(const q of t)q.rep=1;out('disp',c.id,c.k,c.shop??-1,t.length,c.gn)}
 export const isBot=o=>/^b\d{1,2}$/.test(o||'');
 export const people=pl=>[...S.npc.filter(n=>n.st<8||n.st==14),...S.bot.filter(b=>b.on&&!b.hid),...[...pl.values()].filter(p=>p.on&&p.car<0)];
 // people walk around cars, never through them
 function dodge(n,m){let hit=0;for(const c of S.cars){const dx=n.x-c.x,dz=n.z-c.z;if(dx*dx+dz*dz>9.5)continue;const a=Math.sin(c.r),b=Math.cos(c.r),f=dx*a+dz*b,s=dx*b-dz*a;if(Math.abs(f)<2.62&&Math.abs(s)<1.22){if(1.22-Math.abs(s)<2.62-Math.abs(f)){const k=(1.22-Math.abs(s))*Math.sign(s||1),e=(n.sd??=f<0?-1:1)*m;n.x+=b*k+a*e;n.z-=a*k-b*e}else{const k=(2.62-Math.abs(f))*Math.sign(f||1);n.x+=a*k;n.z+=b*k}hit=1}}if(!hit)n.sd=null}
 export function tick(dt,pl,out){ // pl: Map id -> player, out(type,...args) broadcasts
   S.t+=dt;const on=[...pl.values()].filter(p=>p.on);nextCrime-=dt;
-  if(nextCrime<0){if(S.cr.length<Math.min(9,1+Math.ceil(on.length*.7)))crime(pl);nextCrime=14+rnd()*16/Math.max(1,on.length*.5)}
-  const all=[...on,...S.bot.filter(b=>b.on&&!b.hid)],nearest=n=>{let b=null,bd=1e9;for(const p of all){const d=D(p,n);if(d<bd){bd=d;b=p}}return[b,bd]};
+  if(nextCrime<0){if(gangs().length<Math.min(5,1+Math.ceil(on.length*.6)))crime(pl);nextCrime=16+rnd()*18/Math.max(1,on.length*.5)}
+  const all=[...on.filter(p=>!p.dn),...S.bot.filter(b=>b.on&&!b.hid&&!b.dn&&b.role<6)],nearest=n=>{let b=null,bd=1e9;for(const p of all){const d=D(p,n);if(p.role==5&&d>4&&n.st!=7)continue;if(d<bd){bd=d;b=p}}return[b,bd]};
   for(const n of S.npc){n.t-=dt;const[p,pd]=nearest(n);n.mv=0;
     switch(n.st){
     case 0:{if(!n.g)n.g=near(n.x,n.z);if(S.npc.some(q=>q!=n&&(q.st==4||q.st==5)&&D(q,n)<9)){n.st=2;n.t=5+rnd()*3;n.pa=null;break}if(to(n,n.g.x,n.g.z,n.spd,dt)){const o=step(n.g).filter(q=>!n.pv||q.i!=n.pv.i||q.j!=n.pv.j||q.k!=n.pv.k);n.pv=n.g;n.g=jit(o[ri(o.length)])}n.mv=1;break}
@@ -65,9 +69,9 @@ export function tick(dt,pl,out){ // pl: Map id -> player, out(type,...args) broa
     case 2:{const c=S.npc.filter(q=>q.st==4||q.st==5||q.st==10).sort((a,b)=>D(a,n)-D(b,n))[0]||p;if(c)flee(n,c,4.4,dt);n.mv=2;if(c&&c!=p&&D(c,n)<45)n.mem={x:c.x,z:c.z,t:S.t};if(n.t<0){n.st=0;n.pa=null;n.g=near(n.x,n.z)}break}
     case 3:{if(p&&pd<8)n.r=turn(n.r,Math.atan2(p.x-n.x,p.z-n.z),dt*4);if(n.t<0){const c=crimeOf(n);if(n.keep!=null)n.st=9;else if(c||n.w){n.st=5;n.t2=0;n.pa=null}else{n.st=0;n.pa=null}}break}
     case 9:{const s=shops[n.keep];n.r=s.d>0?0:Math.PI;break}
-    case 10:{const c=crimeOf(n);if(!c){n.st=0;break}let g;if(c.k=='shop')g={x:shops[c.shop].rx,z:shops[c.shop].rz};if(c.k=='mug'){const v=S.npc[c.v];if(v.st>2){endCrime(n);n.st=0;break}g=v}
+    case 10:{const c=crimeOf(n);if(!c){n.st=0;break}let g;if(c.k=='shop'){const q=shops[c.shop];g={x:q.rx+((c.m%4)-1.5)*1.25,z:q.rz+q.d*(c.m/4|0)*1.5}}if(c.k=='mug'){const v=S.npc[c.v];if(v.st>2&&!S.cr.some(q=>q.g==c.g&&q.s)){endCrime(n);n.st=0;break}g={x:v.x+(c.m?1.2:0),z:v.z+(c.m?1:0)}}
       n.mv=1;const r=c.k=='mug'?1.7:.6;to(n,g.x,g.z,c.k=='mug'?2.3:1.9,dt,walk);
-      if(c.k!='shop'?D(n,g)<r+.5:D(n,g)<1.2){n.st=4;n.pa=null;n.t=c.k=='shop'?16:8;c.x=n.x;c.z=n.z;c.s=1;if(c.k=='shop'){const k=S.npc[c.shop];k.st=3;k.t=17;n.r=Math.atan2(k.x-n.x,k.z-n.z)}if(c.k=='mug'){g.st=3;g.t=9;g.r=Math.atan2(n.x-g.x,n.z-g.z);n.r=g.r+Math.PI}c.rt=2+rnd()*3}
+      if(c.k!='shop'?D(n,g)<r+.5:D(n,g)<1.2){n.st=4;n.pa=null;n.t=c.k=='shop'?16:8;c.x=n.x;c.z=n.z;c.s=1;if(c.k=='shop'){const k=S.npc[c.shop];k.st=3;k.t=17;n.r=Math.atan2(k.x-n.x,k.z-n.z)}if(c.k=='mug'){const v=S.npc[c.v];if(v.st<3){v.st=3;v.r=Math.atan2(n.x-v.x,n.z-v.z)}v.t=9;n.r=Math.atan2(v.x-n.x,v.z-n.z)}c.rt=2+rnd()*3}
       if(D(n,g)>1&&(n.life=(n.life||0)+dt)>70){n.life=0;endCrime(n);n.st=0}break}
     case 4:{const c=crimeOf(n);if(!c){n.st=0;break}n.life=0;if(c.rt!=null&&(c.rt-=dt)<0){c.rt=null;report(c,out)}
       const spotted=p&&!p.car&&see(p,n,9)||p&&p.car&&see(p,n,15);if(n.t<0||spotted&&n.t<13){report(c,out);c.s=2;
@@ -75,15 +79,15 @@ export function tick(dt,pl,out){ // pl: Map id -> player, out(type,...args) broa
         n.st=5;n.pa=null;n.t2=0;n.stam=1}break}
     case 5:{n.t2=(n.t2||0)+dt;const chased=p&&pd<38;const v=chased?(n.stam>0?5.7:4.3):3.4;if(chased)n.stam-=dt/16;if(p)flee(n,p,v,dt);n.mv=2;
       if(chased&&n.pa&&p&&pd<11&&n.pt&&Math.hypot(n.pt[0]-p.x,n.pt[1]-p.z)<9)n.pa=null;
-      if(!chased)n.away=(n.away||0)+dt;else n.away=0;if(n.away>22&&!n.raid&&!n.tried){n.tried=1;const v=S.cars.filter(c=>c.ai&&!c.tax&&!c.d&&c.hide==null&&D(c,n)<34)[0];if(v&&rnd()<.7){v.hide=n.i;n.st=12;n.car=v.i;n.t=95;break}}if(n.away>55){n.tried=0;const c=crimeOf(n);if(c)out('esc',c.k);endCrime(n);place(n)}break}
+      if(!chased)n.away=(n.away||0)+dt;else n.away=0;if(n.away>22&&!n.raid&&!n.tried){n.tried=1;const v=S.cars.filter(c=>c.ai&&!c.tax&&!c.d&&c.hide==null&&D(c,n)<34)[0];if(v&&rnd()<.7){v.hide=n.i;n.st=12;n.car=v.i;n.t=95;break}}if(n.away>55){n.tried=0;const c=crimeOf(n);endCrime(n);if(c&&!S.cr.some(q=>q.g==c.g))out('esc',c.k);place(n)}break}
     case 6:{if(n.t<0){if(n.raid){n.st=3;n.t=99}else if(n.w||crimeOf(n)){n.st=5;n.pa=null;n.stam=.3}else{n.st=2;n.t=5;n.pa=null}}break}
-    case 7:{const o=who(n.o,pl);if(!o||!o.on){n.st=n.w?5:0;n.pa=null;n.o='';break}const d=D(n,o);if(o.car<0&&d>1.5){to(n,o.x,o.z,d>4?5.6:2.6,dt);n.mv=d>4?2:1}else n.r=turn(n.r,o.r,dt*5);drop(n,o.id,out,pl);break}
+    case 7:{const o=who(n.o,pl);if(!o||!o.on){n.st=n.w?5:0;n.pa=null;n.o='';break}if(o.dn){n.mv=0;break}const d=D(n,o);if(o.car<0&&d>1.5){to(n,o.x,o.z,d>4?5.6:2.6,dt);n.mv=d>4?2:1}else n.r=turn(n.r,o.r,dt*5);drop(n,o.id,out,pl);break}
     case 8:{const c=S.cars[n.car];n.x=c.x;n.z=c.z;if(drop(n,n.o,out,pl))break;break}
-    case 12:{const k=S.cars[n.car];n.x=k.x;n.z=k.z;if(k.hide!=n.i){n.st=5;break}if(n.t<0){k.hide=null;const c=crimeOf(n);if(c)out('esc',c.k);endCrime(n);place(n)}break}
+    case 12:{const k=S.cars[n.car];n.x=k.x;n.z=k.z;if(k.hide!=n.i){n.st=5;break}if(n.t<0){k.hide=null;const c=crimeOf(n);endCrime(n);if(c&&!S.cr.some(q=>q.g==c.g))out('esc',c.k);place(n)}break}
     case 15:{const k=S.cars[n.car];if(!k||k.fare!=n.i){n.st=0;n.pa=null;n.g=near(n.x,n.z);break}if(k.on){n.x=k.x;n.z=k.z;n.mv=3;break}n.mv=1;k.hold=Math.max(k.hold,.5);const a=k.x+Math.cos(k.r)*-1.9,b=k.z-Math.sin(k.r)*-1.9;
       if(D(n,k)<2.7){k.on=1;k.hold=.8;k.ft=20+rnd()*35}else{to(n,a,b,2.4,dt);if((n.life+=dt)>14){k.fare=null;k.ft=12;n.life=0}}break}
     case 13:{if(!n.raid){n.st=5;break}break}}
-    if(n.arm&&(n.st==5||n.st==13)&&(n.st==5||S.raid?.st==1)){n.gt=(n.gt??1.2)-dt;if(n.gt<0){const q=all.filter(p=>!(p.car>=0)&&see(p,n,n.st==13?17:15)).sort((a,b)=>D(a,n)-D(b,n))[0];n.gt=1.5+rnd()*1.5;if(q){n.r=Math.atan2(q.x-n.x,q.z-n.z);const h=rnd()<.42-D(q,n)*.015;out('shot',r1(n.x),r1(n.z),r1(q.x+(h?0:rnd()*2-1)),r1(q.z+(h?0:rnd()*2-1)));if(h&&!q.bot)out('hurt',q.id,12+ri(8));if(n.st==13&&rnd()<.12){n.st=3;n.t=99;out('say',n.i,'لا ترمون! استسلمت!')}}}}
+    if(n.arm&&(n.st==5||n.st==13)&&(n.st==5||S.raid?.st==1)){n.gt=(n.gt??1.2)-dt;if(n.gt<0){const q=all.filter(p=>!(p.car>=0)&&see(p,n,n.st==13?17:15)).sort((a,b)=>D(a,n)-D(b,n))[0];n.gt=.9+rnd()*1.1;if(q){n.r=Math.atan2(q.x-n.x,q.z-n.z);const h=rnd()<.42-D(q,n)*.015;out('shot',r1(n.x),r1(n.z),r1(q.x+(h?0:rnd()*2-1)),r1(q.z+(h?0:rnd()*2-1)));if(h&&q.bot)wound(q,out);else if(h&&rnd()<.75)out('hurt',q.id,8+ri(7));if(n.st==13&&rnd()<.12){n.st=3;n.t=99;out('say',n.i,'لا ترمون! استسلمت!')}}}}
     if(n.st==13){const q=all.filter(p=>see(p,n,15))[0];if(q&&S.raid?.st==1)n.r=turn(n.r,Math.atan2(q.x-n.x,q.z-n.z),dt*8)}
     const c=n.c&&crimeOf(n);if(c&&c.s){let sn=false;for(const q of on)if(see(q,n,55)){sn=true;break}if(sn){c.x=n.x;c.z=n.z;c.seen=S.t}else if((c.up=(c.up||0)-dt)<0){c.up=9;c.x=n.x;c.z=n.z}}
   }
@@ -107,9 +111,10 @@ function taxi(c,dt){c.ft-=dt;if(c.hold>0||c.ft>0)return;
 function taxiRide(c,dt,pl,out){const p=pl.get(c.pl);c.rt=(c.rt||0)+dt;const end=()=>{c.d='';c.pl=null;c.gone=0;c.hold=4;c.ft=15;roam(c)};
   if(!p||!p.on||c.rt>3&&p.car!=c.i)return end();if(c.rt<1.2)return;if(!c.gone){c.gone=1;route(c,goal(c.gx,c.gz))}
   advance(c,dt,{cars:S.cars,people:people(pl),t:S.t,base:14});if(c.arr){out('arr',p.id);end()}}
+export function wound(b,out){b.hp=(b.hp??(b.role==3?4:3))-1;if(b.hp<=0&&!b.dn){b.dn=1;b.an=6;b.dt=S.t;b.pa=null;b.amb=-1;out('down',b.id)}}
 export const who=(id,pl)=>pl.get(id)||S.bot.find(b=>b.id==id);
 function drop(n,id,out,pl){if(!spots.drop||D(n,spots.drop)>(n.st==8?17:9))return false;const c=crimeOf(n),g=c||n.w,by=n.by||id,car=isBot;
-  if(car(id))out('ph',who(id,pl)?.name||'','وصّلنا المتهم للمركز');else if(by!=id)out('pts',id,150,'وصّلت المتهم للمركز');
+  if(car(id)){if(S.t-(S.dl||-99)>9)out('ph',who(id,pl)?.name||'','وصّلنا المقبوض عليهم للمركز');S.dl=S.t}else if(by!=id)out('pts',id,150,'وصّلت المتهم للمركز');
   if(!car(by)){if(g){const v=c?RW[c.k]:150;out('pts',by,v,c?'المتهم وصل المركز: '+KIND[c.k]:'المطلوب وصل المركز');for(const p of pl.values())if(p.id!=id&&p.id!=by&&p.on&&D(p,n)<40)out('pts',p.id,v/2|0,'ساعدت زميلك في القبض')}else out('pts',by,-60,'هذا بريء! أخلوا سبيله')}
   endCrime(n);place(n);return true}
 // ---------- what players ask for. a=[type,...]
@@ -123,7 +128,7 @@ export function act(p,a,out){const n=S.npc[a[1]],ok=(d=6)=>n&&D(n,p)<d;
   case'taze':if(n&&D(n,p)<13&&(n.st<6||n.st==13)&&n.keep==null){const g=n.w||crimeOf(n);n.st=6;n.t=5.5;n.pa=null;out('zap',n.i);if(!g)out('pts',p.id,-80,'صعقت شخص بريء!')}break;
   case'shoot':{const q=[r1(p.x),r1(p.z),r1(+a[2]||0),r1(+a[3]||0)];out('shot',...q);for(const o of S.npc)if(o.st==0&&D(o,p)<22){o.st=2;o.t=6;o.pa=null}if(n&&D(n,p)<48&&see(p,n,48)&&![7,8,12].includes(n.st))shot(n,p,out);break}
   case'take':if(ok(5)&&n.st==7&&n.o!=p.id){n.o=p.id;n.pa=null;out('cuffed',p.id,n.i)}break;
-  case'load':if(n&&n.st==7&&n.o==p.id&&S.cars[a[2]]?.k&&D(S.cars[a[2]],p)<6){n.st=8;n.car=a[2];n.pa=null}break;
+  case'load':if(S.cars[a[2]]?.k&&D(S.cars[a[2]],p)<6)for(const q of S.npc)if(q.st==7&&q.o==p.id&&D(q,p)<12){q.st=8;q.car=a[2];q.pa=null}break;
   case'hail':{const c=S.cars[a[1]];if(c&&c.tax&&!c.d&&c.fare==null&&D(c,p)<24){c.hold=12;c.ft=14}break}
   case'taxi':{const c=S.cars[a[1]];if(c&&c.tax&&c.fare==null&&(!c.d&&D(c,p)<6||c.pl==p.id)){if(!c.d)c.rt=0;c.d='taxi';c.pl=p.id;c.gx=Math.max(-H+7,Math.min(H-7,+a[2]||0));c.gz=Math.max(-H+7,Math.min(H-7,+a[3]||0));c.gone=0}break}
   case'car':{const c=S.cars[a[1]];if(c&&!c.tax&&!c.d&&!c.rs&&c.hide==null&&D(c,p)<6){c.d=p.id;c.lost=-1.5;c.ai=0;free(c);c.P=null;c.pk=0;c.idle=0}break}
@@ -151,11 +156,11 @@ function talk(p,txt,out,quiet){const s=nz(txt);
   const l=k?k[1]:n.keep!=null?['حياك في المحل','تبي شي على حساب المحل؟']:['صح كلامك','إي والله','تمام يا حضرة الضابط','الله يعينكم على الشغل'];setTimeout(()=>out('say',n.i,l[ri(l.length)]),700)}
 // ---------- network snapshot
 const r1=v=>Math.round(v*10),rr=r=>Math.round((((r%6.2832)+6.2832)%6.2832)*10);
-export const pack=()=>[S.npc.map(n=>[r1(n.x),r1(n.z),rr(n.r),n.st+(n.mv||0)*16+(n.arm?64:0),...(n.o?[n.o]:[])]),S.cars.map(c=>[r1(c.x),r1(c.z),rr(c.r),Math.round(c.v||0),(c.s|0)+(c.wait?2:0)+(c.rs?4:0)+(c.fare!=null?8:0)+(c.br?16:0),...(c.d?[c.d]:[])]),S.cr.filter(c=>c.rep).map(c=>[c.id,c.k,Math.round(c.x),Math.round(c.z),c.s,c.n,S.t-c.seen<4?1:0,c.shop??-1]),S.bot.map(b=>b.on?[r1(b.x),r1(b.z),rr(b.r),b.hid?9:b.an|0]:0),S.cp.map(q=>[Math.round(q.x),Math.round(q.z),q.v,q.on?1:0]),S.raid?[S.raid.den,S.raid.st,S.raid.left|0]:0,S.vq??-1,S.vn??-1];
+export const pack=()=>[S.npc.map(n=>[r1(n.x),r1(n.z),rr(n.r),n.st+(n.mv||0)*16+(n.arm?64:0),...(n.o?[n.o]:[])]),S.cars.map(c=>[r1(c.x),r1(c.z),rr(c.r),Math.round(c.v||0),(c.s|0)+(c.wait?2:0)+(c.rs?4:0)+(c.fare!=null?8:0)+(c.br?16:0),...(c.d?[c.d]:[])]),S.cr.filter(c=>c.rep).map(c=>[c.id,c.k,Math.round(c.x),Math.round(c.z),c.s,c.n,S.t-c.seen<4?1:0,c.shop??-1,c.g,c.gn]),S.bot.map(b=>b.on?[r1(b.x),r1(b.z),rr(b.r),b.hid?9:b.an|0]:0),S.cp.map(q=>[Math.round(q.x),Math.round(q.z),q.v,q.on?1:0]),S.raid?[S.raid.den,S.raid.st,S.raid.left|0]:0,S.vq??-1,S.vn??-1,S.ams||[]];
 export function unpack(h){try{h[0].forEach((a,i)=>{const n=S.npc[i];if(!n)return;n.x=a[0]/10;n.z=a[1]/10;n.r=a[2]/10;const s=a[3]&15;if(n.st!=s){n.pa=null;n.t=Math.max(n.t,6)}n.st=s;n.mv=a[3]>>4&3;n.arm=a[3]>>6&1;n.o=typeof a[4]=='string'?a[4]:''});
   h[1].forEach((a,i)=>{const c=S.cars[i];if(!c)return;c.x=a[0]/10;c.z=a[1]/10;c.r=a[2]/10;c.v=+a[3]||0;c.s=a[4]&1;c.wait=a[4]>>1&1;c.rs=a[4]>>2&1;c.fare=a[4]&8?-1:null;c.br=a[4]&16?1:0;c.d=typeof a[5]=='string'?a[5]:''});
-  S.cr=h[2].map(a=>({...(S.cr.find(c=>c.id==a[0])||{}),id:a[0],k:KIND[a[1]]?a[1]:'mug',x:+a[2],z:+a[3],s:a[4],n:a[5],vis:a[6],shop:a[7],rep:1}));
-  h[3].forEach((a,i)=>{const b=S.bot[i];if(!b)return;b.on=a?1:0;if(a){b.x=a[0]/10;b.z=a[1]/10;b.r=a[2]/10;b.hid=a[3]==9?1:0;b.an=a[3]==9?0:a[3]}});S.cp=h[4].map(a=>({x:+a[0],z:+a[1],v:a[2],on:a[3]}));S.raid=h[5]?{den:h[5][0]|0,st:h[5][1],left:h[5][2]}:null;S.vq=h[6];S.vn=h[7]}catch{}}
+  S.cr=h[2].map(a=>({...(S.cr.find(c=>c.id==a[0])||{}),id:a[0],k:KIND[a[1]]?a[1]:'mug',x:+a[2],z:+a[3],s:a[4],n:a[5],vis:a[6],shop:a[7],g:a[8],gn:a[9]|0,rep:1}));
+  h[3].forEach((a,i)=>{const b=S.bot[i];if(!b)return;b.on=a?1:0;if(a){b.x=a[0]/10;b.z=a[1]/10;b.r=a[2]/10;b.hid=a[3]==9?1:0;b.an=a[3]==9?0:a[3];b.dn=a[3]==6?1:0}});S.cp=h[4].map(a=>({x:+a[0],z:+a[1],v:a[2],on:a[3]}));S.raid=h[5]?{den:h[5][0]|0,st:h[5][1],left:h[5][2]}:null;S.vq=h[6];S.vn=h[7];S.ams=Array.isArray(h[8])?h[8]:[]}catch{}}
 export function takeOver(){ // became host after someone left: rebuild what the snapshot does not carry
   cid=1+Math.max(0,...S.cr.map(c=>c.id));for(const c of S.cr){const n=S.npc[c.n];if(n){n.c=c.id;n.w=1}c.seen=0}S.cr=S.cr.filter(c=>S.npc[c.n]);
   for(const n of S.npc){n.stam??=1;n.spd??=1.3;if([4,10,12].includes(n.st)){n.st=5;n.t2=0}if(n.st==8&&n.car==null){const c=S.cars.filter(c=>c.k).sort((a,b)=>D(a,n)-D(b,n))[0];n.car=c.i}if(n.st==14||n.st==15){n.st=0}if(n.st==13||n.raid)place(n);if(n.st==0)n.g=near(n.x,n.z);n.pa=null}S.raid=null;S.cp=[];
