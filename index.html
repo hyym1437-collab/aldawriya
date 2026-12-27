@@ -8,8 +8,8 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:#0e1418;color:var(--tx);font:500 16px/1.5 Alexandria,Tahoma,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;border-radius:10px;min-height:46px;padding:8px 18px;background:#ffffff1c;transition:background .15s}button:hover{background:#ffffff30}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8fc0ff;outline-offset:2px}button:disabled{opacity:.45;cursor:default}
-.go{background:var(--blue);font-weight:700}.go:hover{background:#3d80e8}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;border-radius:10px;min-height:46px;padding:8px 18px;background:#ffffff1c;transition:background .15s}button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button.dn{filter:brightness(1.45);transform:scale(.96)}@media(hover:hover){button:hover{background:#ffffff30}}input,select{-webkit-user-select:text;user-select:text}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8fc0ff;outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+.go{background:var(--blue);font-weight:700}@media(hover:hover){.go:hover{background:#3d80e8}}
 input[type=text],select{background:#00000059;border:1px solid var(--line);border-radius:10px;min-height:46px;padding:8px 14px;width:100%}
 .scr{position:fixed;inset:0;display:flex;align-items:stretch;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));pointer-events:none}
 .scr>*{pointer-events:auto}
@@ -73,6 +73,8 @@ h1{font-weight:800;font-size:clamp(44px,7vw,68px);line-height:1.15;margin:0}h2{f
 #quick{display:flex;gap:6px;overflow-x:auto;flex:none}#quick button{flex:none;font-size:14px;min-height:44px;padding:6px 12px}
 @media(max-height:450px){#phone{padding:8px;gap:6px}#phone .pg{gap:6px;overflow:hidden}#phone .ms{min-height:0}#phone button{min-height:38px}.touch #wp{bottom:162px}.touch #mini{top:90px}}
 @media(max-width:720px){#wp{bottom:24px}.touch #wp{right:auto;left:24px;bottom:calc(166px + env(safe-area-inset-bottom))}#top{gap:6px}#top button{padding:8px 10px;font-size:14px}#rank{top:calc(68px + env(safe-area-inset-top))}#prog,#hp{width:120px;margin-inline-start:0}.touch #mini,#mini{top:calc(160px + env(safe-area-inset-top));bottom:auto}#disp{left:max(16px,env(safe-area-inset-left));transform:none;max-width:54vw}.touch #act{bottom:calc(224px + env(safe-area-inset-bottom))}#ptoast{top:calc(140px + env(safe-area-inset-top))}}
+@media(max-width:1000px){.touch.ph #act,.touch.ph #log,.touch.ph #ptoast{display:none}}@media(max-width:720px){.touch.ph #tb,.touch.ph #joy,.touch.ph #wp{display:none}}
+@media(max-width:720px) and (orientation:portrait){#toast{left:16px;transform:none;width:calc(100vw - 172px);top:calc(150px + env(safe-area-inset-top));text-align:start;font-size:18px}#ptoast{top:calc(300px + env(safe-area-inset-top))}}
 .over{position:fixed;inset:0;background:#070b0dcc;display:grid;place-items:center;padding:16px;z-index:5}.over>.card{width:min(620px,100%);background:#141d23;max-height:calc(100% - 8px)}
 #map canvas{width:min(100%,calc(100vh - 170px));aspect-ratio:1;border-radius:12px;margin-inline:auto;display:block}
 #sets label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px;align-items:center;min-height:44px}#sets input[type=range]{width:100%;accent-color:var(--blue);height:30px}#sets input[type=checkbox]{width:26px;height:26px;accent-color:var(--blue);justify-self:start}
@@ -84,13 +86,13 @@ h1{font-weight:800;font-size:clamp(44px,7vw,68px);line-height:1.15;margin:0}h2{f
  <div id="top"><button class="b setb">الإعدادات</button><button class="b" id="mb">الخريطة</button><button class="b" id="pb">الجوال<i id="pn" hidden style="font-style:normal"></i></button><button class="b" id="cb">كلّم الناس</button></div><div id="ptoast"></div><div id="red"></div>
  <div id="disp" hidden><svg viewBox="-12 -12 24 24"><path id="arr" d="M0-10 7 8 0 4-7 8Z" fill="#e0402f"/></svg><div><b id="dt"></b><span id="ds"></span></div></div>
  <div id="toast" role="status"></div><div id="fps" hidden></div>
- <div id="log"></div><input id="say" type="text" maxlength="100" placeholder="كلّم الناس اللي حولك ثم Enter" autocomplete="off" hidden>
+ <div id="log"></div><input id="say" type="text" maxlength="100" placeholder="كلّم الناس اللي حولك" enterkeyhint="send" autocomplete="off" hidden>
  <canvas id="mini" width="380" height="380"></canvas>
  <button id="wp"><kbd>Q</kbd><span id="wpt"></span></button><div id="spd" hidden dir="ltr"></div><div id="act"><div id="who"></div><div id="chips"></div></div>
  <div id="joy" hidden><i></i></div><div id="tb" hidden><button data-k="F">سلاح</button><button data-k="1">قف!</button><button data-k="run">ركض</button><button class="go" data-k="E">تفاعل</button></div>
 </div>
 <div id="phone" hidden><div class="row"><button id="t_msg" class="grow go">رسائل الشرطة</button><button id="t_amb" class="grow">مكالمات الإسعاف</button><button id="px" aria-label="سكّر الجوال">✕</button></div>
-<div id="p_msg" class="pg"><div id="msgs" class="ms"></div><p id="ptyp" class="mut" hidden style="font-size:14px">يكتب…</p><div id="quick" class="qk"></div><div class="row"><input class="grow" type="text" id="pin" maxlength="140" placeholder="أمر الفريق، وينفذون على طول" autocomplete="off"><button class="go" id="psn">أرسل</button></div></div>
+<div id="p_msg" class="pg"><div id="msgs" class="ms"></div><p id="ptyp" class="mut" hidden style="font-size:14px">يكتب…</p><div id="quick" class="qk"></div><div class="row"><input class="grow" type="text" id="pin" maxlength="140" enterkeyhint="send" placeholder="أمر الفريق، وينفذون على طول" autocomplete="off"><button class="go" id="psn">أرسل</button></div></div>
 <div id="p_amb" class="pg" hidden><p id="ainf" class="mut" style="font-size:14px"></p><div id="amsgs" class="ms"></div><p id="ast" style="text-align:center;font-weight:700">الإسعاف والطوارئ</p><div id="aq" class="qk2" hidden></div><button id="ago" style="background:#2c9a55;font-weight:700">اتصل بالإسعاف</button><button id="aend" hidden style="background:var(--red);font-weight:700">أنهِ المكالمة</button></div></div>
 <div id="map" class="over" hidden><div class="card"><div class="row"><h2 class="grow">خريطة المدينة</h2><button data-x="map">سكّر</button></div><canvas width="1000" height="1000"></canvas><p class="mut">الأزرق: أنت وفريقك. الأحمر: البلاغات. البرتقالي: نقاط التفتيش. الأصفر: التكاسي. الأبيض: الإسعاف. اضغط على مكان عشان تحط علامة.</p></div></div>
 <div id="sets" class="over" hidden><div class="card"><div class="row"><h2 class="grow">الإعدادات</h2><button data-x="sets" class="go">تم</button></div>
