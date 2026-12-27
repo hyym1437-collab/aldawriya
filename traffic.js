@@ -11,7 +11,7 @@ const curve=(c,a,b,e,n=10)=>{for(let i=1;i<=n;i++){const t=i/n,u=1-t;push(c,u*u*
 export const len=c=>c.P.at(-1)[2];
 function at(P,s){if(s<=0){const a=P[0],b=P[1],d=b[2]||1;return[a[0]+(b[0]-a[0])*s/d,a[1]+(b[1]-a[1])*s/d,(b[0]-a[0])/d,(b[1]-a[1])/d]}let i=1;while(i<P.length-1&&P[i][2]<s)i++;const a=P[i-1],b=P[i],d=b[2]-a[2],t=(s-a[2])/d;return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(b[0]-a[0])/d,(b[1]-a[1])/d]}
 const pos=(c,s,o)=>{const q=at(c.P,s);return[q[0]+q[3]*o,q[1]-q[2]*o,q[2],q[3]]}; // o > 0 moves left, towards the middle of the street
-function pose(c){const o=c.off||0,a=pos(c,c.sd-1.35,o),b=pos(c,c.sd+1.35,o);c.x=(a[0]+b[0])/2;c.z=(a[1]+b[1])/2;c.r=Math.atan2(b[0]-a[0],b[1]-a[1])}
+export function pose(c){const o=c.off||0,a=pos(c,c.sd-1.35,o),b=pos(c,c.sd+1.35,o);c.x=(a[0]+b[0])/2;c.z=(a[1]+b[1])/2;c.r=Math.atan2(b[0]-a[0],b[1]-a[1])}
 export function spawn(c,i,j,d,t){const[x,z]=DIR[d];c.P=[];c.J=[];c.E={i:i+x,j:j+z,d};c.Q=null;c.T=null;c.stop=null;c.off=c.offT=0;c.v=0;c.blk=c.jam=c.slow=0;c.pass=null;free(c);push(c,...lane(i,j,d,EDGE));push(c,...lane(i+x,j+z,d,-EDGE));c.sd=t;pose(c)}
 export function respawn(c,cars,people,min=0){for(let k=0;k<40;k++){const d=(rnd()*4)|0,i=(rnd()*(N+1))|0,j=(rnd()*(N+1))|0;if(!ok(i+DIR[d][0])||!ok(j+DIR[d][1]))continue;const t=5+rnd()*30,[x,z]=lane(i,j,d,EDGE+t);if(cars.some(o=>o!=c&&Math.hypot(o.x-x,o.z-z)<9)||people.some(p=>Math.hypot(p.x-x,p.z-z)<min))continue;spawn(c,i,j,d,t);return true}return false}
 function extend(c,nd){const{i,j,d}=c.E,[x,z]=DIR[nd];if(!ok(i+x)||!ok(j+z))return false;const s0=len(c),a=c.P.at(-1),e=lane(i,j,nd,EDGE);

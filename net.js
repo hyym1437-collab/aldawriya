@@ -2,7 +2,7 @@
 // room is its hub, everyone sends their state to the hub, and the hub passes it on. If the hub leaves, another takes over.
 (()=>{
   window.DAWRIYA_WEB=1;
-  const opt=window.__peer||{debug:0},hubId=n=>'dawriya-hsn2-'+n,rid=()=>'p'+Math.random().toString(36).slice(2,11),wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const opt=window.__peer||{debug:0},hubId=n=>'dawriya-hsn3-'+n,rid=()=>'p'+Math.random().toString(36).slice(2,11),wait=ms=>new Promise(r=>setTimeout(r,ms));
   const open=(id)=>new Promise((ok,no)=>{const p=id?new Peer(id,opt):new Peer(opt),t=setTimeout(()=>{p.destroy();no({code:'timeout'})},12000);p.on('open',()=>{clearTimeout(t);ok(p)});p.on('error',e=>{clearTimeout(t);if(!p.open){p.destroy();no({code:e.type})}})});
   const clean=o=>o&&typeof o=='object'&&!Array.isArray(o)?o:{};
   async function join(name,{create=false}={}){

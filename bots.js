@@ -1,11 +1,13 @@
 // The rest of the station: robot officers, checkpoints, raids and the reception desk. Runs on the host, after tick().
 import {cell as cellOf,shops,P,R,H,N,rc,bm,spots,dens,road,walk,wall,path,slide,setDoor,clear} from './world.js';
 import {skip,respawn,atBay,advance,leave,bay,backIn,route,goal} from './traffic.js';
-import {GANG,gangs,isBot,people,S,D,ri,to,see,turn,crimeOf,crime,place,shot,near,KIND,who} from './sim.js';
+import {intel} from './sim.js';
+import {detect,caseTick,caseAct,caseTakeOver} from './cases.js';
+import {GANG,BOSS,gangs,isBot,people,S,D,ri,to,see,turn,crimeOf,crime,place,shot,near,KIND,who} from './sim.js';
 const rnd=Math.random;
-export const ROLE=['الاستقبال','التفتيش','الدورية','التدخل السريع','نقل المتهمين','المباحث السرية','الإسعاف'],JOBS=6,CAP=[2,4,6,5,2,4];
-const BN=[['أبو فهد',0],['سامي',0],['سلطان',1],['راكان',1],['ياسر',1],['وليد',1],['عبدالله',2],['مشعل',2],['نواف',2],['طلال',2],['فيصل',2],['زياد',2],['صقر',3],['ذيب',3],['جراح',3],['عزام',3],['متعب',3],['حمد',4],['عايض',4],['أبو ليل',5],['غازي',5],['مهند',5],['سيف',5],['د. ريان',6],['المسعف هاني',6],['المسعف باسل',6],['د. أنس',6]];
-const FERRY=[17,18];
+export const ROLE=['الاستقبال','التفتيش','الدورية','التدخل السريع','نقل المتهمين','المباحث السرية','الباحثين الجنائيين','الإسعاف'],JOBS=7,CAP=[2,4,8,8,3,4,4],BCAP=[1,2,4,4,1,2,2,2];
+const BN=[['أبو فهد',0],['سلطان',1],['راكان',1],['عبدالله',2],['مشعل',2],['نواف',2],['طلال',2],['صقر',3],['ذيب',3],['جراح',3],['عزام',3],['حمد',4],['أبو ليل',5],['غازي',5],['المحقق فارس',6],['المحقق سيف',6],['د. ريان',7],['المسعف باسل',7]];
+const FERRY=[11];
 // what people come in with: [what they say, right answer, what happened (for the smart replies)]
 export const CASES=[
 ['كنت واقف عند الصراف، جاني واحد خطف المحفظة من يدي وركض. قبل خمس دقايق بس!',0,'سرقوا محفظته عند الصراف قبل خمس دقايق، وفيها هويته و800 ريال'],
@@ -24,11 +26,11 @@ export const CASES=[
 ['طليقي ما يرجّع العيال في الموعد، وعندي حكم من المحكمة. وش أقدر أسوي؟',3,'عندها حكم حضانة وطليقها يخالفه، وتبي تعرف الإجراء النظامي']];
 export const DESK=['أرسل الدورية فورًا','حوّله للتدخل السريع','سجّل محضر مفقودات','افتح بلاغ واشرح له الإجراء'];
 let nr=45,nv=6,vt=0;
-export function initBots(){const s=spots.station,d=spots.desk;S.bot=BN.map(([name,role],i)=>({i,id:'b'+i,bot:1,name,role,on:1,hid:0,an:0,car:-1,x:role==0?d.kx:s.x-6+i*1.5,z:role==0?d.kz:s.z+1.5,r:0}));
-  S.sq=[{role:2,m:[6,7],car:0},{role:2,m:[8,9],car:1},{role:2,m:[10,11],car:2},{role:1,m:[2,3],car:3},{role:1,m:[4,5],car:4},{role:3,m:[12,13,14,15,16],car:5},{role:4,m:[17,18],car:6},{role:5,m:[19,20],car:S.und0},{role:5,m:[21,22],car:S.und0+1},{role:6,m:[23,24],car:S.amb0},{role:6,m:[25,26],car:S.amb0+1}].map((q,i)=>({...q,i,s:0,t:0}));nr=45;nv=6;S.vn=-1;S.vq=-1;S.call=null;S.ams=[0,0]}
-const post=b=>b.role==0?{x:spots.desk.kx+(b.i?-2.2:.4),z:spots.desk.kz}:b.role==6?{x:spots.hosp.x-3+(b.i-23)*2,z:spots.hosp.z}:b.role==5?{x:spots.hosp.x-13+(b.i-19)*1.7,z:spots.hosp.z+2.4}:{x:spots.station.x-7.6+((b.i-2)%9)*1.9,z:spots.station.z+.6+((b.i-2)/9|0)*1.7};
+export function initBots(){const s=spots.station,d=spots.desk;S.bot=BN.map(([name,role],i)=>({i,id:'b'+i,bot:1,name,role,on:1,hid:0,an:0,car:-1,x:role==0?d.kx:s.x-6+i*1.3,z:role==0?d.kz:s.z+1.5,r:0}));
+  S.sq=[{role:2,m:[3,4],car:0},{role:2,m:[5,6],car:1},{role:1,m:[1,2],car:3},{role:3,m:[7,8,9,10],car:5},{role:4,m:[11],car:6},{role:5,m:[12,13],car:S.und0},{role:6,m:[14,15],car:S.und0+1},{role:7,m:[16],car:S.amb0},{role:7,m:[17],car:S.amb0+1}].map((q,i)=>({...q,i,s:0,t:0}));nr=45;nv=6;S.vn=-1;S.vq=-1;S.call=null;S.ams=[0,0]}
+const post=b=>b.role==0?{x:spots.desk.kx+.4,z:spots.desk.kz}:b.role==7?{x:spots.hosp.x-2+(b.i-16)*2.4,z:spots.hosp.z}:b.role==5||b.role==6?{x:spots.hosp.x-13+(b.i-12)*1.7,z:spots.hosp.z+2.4}:{x:spots.station.x-7.6+((b.i-1)%6)*2.2,z:spots.station.z+.6+((b.i-1)/6|0)*1.7};
 const mem=q=>q.m.map(i=>S.bot[i]).filter(b=>b.on&&!b.dn);const cop=q=>q.role==2||q.role==5;
-const cop2=q=>q.role!=6;// held up in a queue close to the scene: get out and run the rest
+const cop2=q=>q.role!=7;// held up in a queue close to the scene: get out and run the rest
 const ph=(out,b,t)=>out('ph',b.name,t);
 const any=l=>l[ri(l.length)];
 // ---- squads: board the car, drive, get out
@@ -58,26 +60,26 @@ function inspect(c,p,out){c.ins=S.t;c.wt=0;if(c.hide!=null){const n=S.npc[c.hide
   else if(c.hot){c.hot=0;out('pts',p.id,120,'لقيت بضاعة مسروقة وصادرتها');if(p.bot)ph(out,p,'لقينا بضاعة مسروقة في سيارة وصادرناها')}else{out('pts',p.id,15,'السيارة نظيفة، خلّها تمشي')}c.hot=c.hot||0;setTimeout(()=>{if(rnd()<.2)c.hot=1},60000)}
 // hideouts hold a whole gang now: eight to ten armed men, more when more officers are on duty
 function spotsIn(d,n){const o=[];for(let k=0;k<900&&o.length<n;k++){const x=d.x+(rnd()-.5)*13.4,z=d.z+(rnd()-.5)*13.4;if(walk[cellOf(x,z)]||Math.hypot(x-d.dx,z-d.dz)<3.2||o.some(p=>Math.hypot(p[0]-x,p[1]-z)<1.7))continue;o.push([x,z])}return o}
-export function startRaid(pl,out,force){if(S.raid)return false;const on=[...pl.values()].filter(p=>p.on),l=dens.filter(d=>on.every(p=>D(p,d)>22));if(!l.length)return false;const d=l[ri(l.length)],g=spotsIn(d,Math.min(10,7+Math.ceil(on.length/2))),c=S.npc.filter(n=>n.st==0&&n.keep==null&&on.every(p=>D(p,n)>28)).slice(0,g.length);if(c.length<4)return false;
-  setDoor(d.i,0);c.forEach((n,i)=>{place(n);n.x=g[i][0];n.z=g[i][1];n.r=Math.atan2(d.dx-n.x,d.dz-n.z);n.st=13;n.raid=1;n.arm=1;n.w=1;n.hp=2;n.gt=1+rnd()*2});const gn=ri(GANG.length);S.raid={den:d.i,st:0,t:0,ns:c.map(n=>n.i),left:c.length,gn};out('raid',d.i,c.length,gn);return true}
+export function startRaid(pl,out,force){if(S.raid)return false;const bs=S.bs&&S.bs.st==0?S.bs:null;const on=[...pl.values()].filter(p=>p.on),l=dens.filter(d=>on.every(p=>D(p,d)>22));if(!l.length)return false;const d=l[ri(l.length)],g=spotsIn(d,bs?14:Math.min(12,7+on.length*2)),c=S.npc.filter(n=>n.st==0&&n.keep==null&&!n.sus&&!n.wit&&on.every(p=>D(p,n)>28)).slice(0,g.length);if(c.length<4)return false;
+  const fr=[0,1,2,3,4,5].filter(i=>!(S.off[i]>S.t)),gn=bs?bs.gn:fr.length?fr[ri(fr.length)]:0;setDoor(d.i,0);c.forEach((n,i)=>{place(n);n.x=g[i][0];n.z=g[i][1];n.r=Math.atan2(d.dx-n.x,d.dz-n.z);n.st=13;n.raid=1;n.arm=1;n.w=1;n.hp=3;n.gt=1+rnd()*2;n.rg=gn});if(bs){bs.st=1;const b=S.npc[c[0].i];b.boss=gn+1;b.hp=12;const q=g.slice().sort((u,v)=>(v[1]-d.dz)**2-(u[1]-d.dz)**2)[0];const o=S.npc.find(n=>n!=b&&n.raid&&n.x==q[0]&&n.z==q[1]);if(o){o.x=b.x;o.z=b.z}b.x=q[0];b.z=q[1]}S.raid={den:d.i,st:0,t:0,ns:c.map(n=>n.i),left:c.length,gn,boss:bs?1:0};out('raid',d.i,c.length,S.int[gn]>0||bs?gn:-1,bs?1:0);return true}
 function breach(out){if(S.raid&&S.raid.st==0){S.raid.st=1;setDoor(S.raid.den,1);out('bang',S.raid.den);for(const i of S.raid.ns){const n=S.npc[i];n.gt=1.6+rnd()*2.6}}}
 export function botTick(dt,pl,out){
-  const on=[...pl.values()].filter(p=>p.on),hum=[0,0,0,0,0,0,0];for(const p of on)hum[p.role??2]++;
-  const seen=[0,0,0,0,0,0,0];for(const b of S.bot){const k=seen[b.role]++,w=b.role==6||k<CAP[b.role]-hum[b.role]?1:0;if(b.on!=w&&!b.dn){const q=S.sq.find(q=>q.m.includes(b.i));if(!w&&q&&q.s)continue;b.on=w;if(w){const h=post(b);b.x=h.x;b.z=h.z;b.hid=0;b.pa=null}}}
+  const on=[...pl.values()].filter(p=>p.on),hum=[0,0,0,0,0,0,0,0];for(const p of on)hum[p.role??2]++;
+  const seen=[0,0,0,0,0,0,0,0];for(const b of S.bot){const k=seen[b.role]++,w=b.role==7||k<BCAP[b.role]-hum[b.role]?1:0;if(b.on!=w&&!b.dn){const q=S.sq.find(q=>q.m.includes(b.i));if(!w&&q&&q.s)continue;b.on=w;if(w){const h=post(b);b.x=h.x;b.z=h.z;b.hid=0;b.pa=null}}}
   for(const b of S.bot)if(b.dn&&!(b.amb>=0)&&S.t-b.dt>260&&on.every(p=>D(p,b)>50)){b.dn=0;b.hp=null;b.an=0;const h=post(b);b.x=h.x;b.z=h.z}
   for(const q of S.sq)S.cars[q.car].rs=q.m.some(i=>S.bot[i].on)?1:0;
   for(const q of S.sq){const ms=mem(q),c=S.cars[q.car];if(!ms.length)continue;
     // back from hospital while the car still stands at the scene: it is fetched once nobody can see it
-    if(q.s==3&&q.role!=6&&ms.every(b=>!b.hid&&D(b,post(b))<9)&&Math.hypot(c.x-c.hx,c.z-c.hz)>40){if(on.every(p=>D(p,c)>50)){c.x=c.hx;c.z=c.hz;c.r=c.hr;c.P=c.R=null;c.d='';c.s=0;q.s=0;q.meet=0;q.pt=null;q.idle=0;q.job=0}else for(const b of ms){const h=post(b);hold(b,h.x,h.z,0,dt)}continue}
-    if(q.s==1||q.s==2){if(cop(q)&&!q.home&&!q.meet&&!q.pt){const k=S.cr.find(k=>k.id==q.job);if(!k||k.s>=3)goHome(q);else{q.x=k.x;q.z=k.z}}drive(q,dt,out,pl);continue}
+    if(q.s==3&&q.role!=7&&ms.every(b=>!b.hid&&D(b,post(b))<9)&&Math.hypot(c.x-c.hx,c.z-c.hz)>40){if(on.every(p=>D(p,c)>50)){c.x=c.hx;c.z=c.hz;c.r=c.hr;c.P=c.R=null;c.d='';c.s=0;q.s=0;q.meet=0;q.pt=null;q.idle=0;q.job=0}else for(const b of ms){const h=post(b);hold(b,h.x,h.z,0,dt)}continue}
+    if(q.s==1||q.s==2){if(cop(q)&&!q.home&&!q.meet&&!q.pt){const k=S.cr.find(k=>k.id==q.job);if(!k||k.s>=3)goHome(q);else{q.x=k.x;q.z=k.z;q.gid=k.g}}drive(q,dt,out,pl);continue}
     if(q.s==0){for(const b of ms){const h=post(b);hold(b,h.x,h.z,0,dt)}}
     q.t+=dt;
-    if(q.s==3&&(q.meet||q.pt))escort(q,ms,dt,out,pl);else if(cop(q))patrol(q,ms,c,dt,out,hum,pl);else if(q.role==1)checkpoint(q,ms,c,dt,out,hum,pl);else if(q.role==3)swat(q,ms,c,dt,out,hum,pl);else if(q.role==4)ferry(q,ms,c,dt,out,pl);else medic(q,ms,c,dt,out,pl)}
-  S.ams=S.sq.filter(q=>q.role==6).map(q=>q.s==0?0:q.home?3:q.s==3?2:1);
-  desk(dt,pl,out,hum);
+    if(q.s==3&&(q.meet||q.pt))escort(q,ms,dt,out,pl);else if(cop(q))patrol(q,ms,c,dt,out,hum,pl);else if(q.role==1)checkpoint(q,ms,c,dt,out,hum,pl);else if(q.role==3)swat(q,ms,c,dt,out,hum,pl);else if(q.role==4)ferry(q,ms,c,dt,out,pl);else if(q.role==6)detect(q,ms,c,dt,out,hum,go,goHome,hold);else medic(q,ms,c,dt,out,pl)}
+  S.ams=S.sq.filter(q=>q.role==7).map(q=>q.s==0?0:q.home?3:q.s==3?2:1);
+  desk(dt,pl,out,hum);caseTick(dt,pl,out);
   nr-=dt;if(!S.raid&&nr<0){if(startRaid(pl,out))nr=110+rnd()*60;else nr=8}
-  const r=S.raid;if(r){r.t+=dt;r.left=r.ns.filter(i=>{const n=S.npc[i];return n.raid&&n.st!=7&&n.st!=8}).length;if(!r.left){for(const p of on)if(D(p,dens[r.den])<45)out('pts',p.id,350,'تم تطهير '+dens[r.den].name);{const h=S.bot.filter(b=>b.on&&b.dn&&D(b,dens[r.den])<60).length+on.filter(p=>p.dn&&D(p,dens[r.den])<60).length;out('ph','التدخل السريع',h?'سيطرنا على المكان، بس عندنا '+h+' مصابين! كلّموا الإسعاف':'المكان آمن، قبضنا عليهم كلهم')}S.raid=null;nr=80+rnd()*60}
-    else if(r.t>420){for(const i of r.ns){const n=S.npc[i];if(n.raid&&n.st!=7&&n.st!=8)place(n)}S.raid=null;nr=60}}
+  const r=S.raid;if(r){r.t+=dt;r.left=r.ns.filter(i=>{const n=S.npc[i];return n.raid&&n.st!=7&&n.st!=8}).length;if(!r.left){for(const p of on)if(D(p,dens[r.den])<45)out('pts',p.id,350,'تم تطهير '+dens[r.den].name);{const h=S.bot.filter(b=>b.on&&b.dn&&D(b,dens[r.den])<60).length+on.filter(p=>p.dn&&D(p,dens[r.den])<60).length;out('ph','التدخل السريع',h?'سيطرنا على المكان، بس عندنا '+h+' مصابين! كلّموا الإسعاف':'المكان آمن، قبضنا عليهم كلهم')}intel(r.gn,r.boss?0:22,out);S.raid=null;nr=110+rnd()*80}
+    else if(r.t>420){if(r.boss&&S.bs)S.bs.st=0;for(const i of r.ns){const n=S.npc[i];if(n.raid&&n.st!=7&&n.st!=8)place(n)}S.raid=null;nr=60}}
   if(S.raid==null)for(const d of dens)if(d.open&&on.every(p=>D(p,d)>14)&&!S.npc.some(n=>D(n,d)<8)&&!S.bot.some(b=>b.on&&!b.hid&&D(b,d)<9))setDoor(d.i,0);
 }
 const arrest=(n,b,out)=>{n.st=7;n.o=n.by=b.id;n.ct=S.t;n.pa=null;n.arm=0;const k=crimeOf(n);if(k)k.s=3;out('say',n.i,'خلاص مسكتوني')};
@@ -97,16 +99,19 @@ function escort(q,ms,dt,out,pl){const b=ms[0],p=q.meet?pl.get(q.meet):q.pt;q.lef
   if(D(p,b)>62&&(q.meet?!(Math.abs(p.v||0)>14):1)){const l=q.left;go(q,p.x,p.z,14,0);q.left=l;return}
   ms.forEach((m,i)=>{const a=i*2.6+q.i,r=q.pt?3.2:1.9+(i>1?1:0),x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(Math.hypot(m.x-x,m.z-z)>1.5+(q.meet?.8:0)){to(m,x,z,D(p,m)>9?5.8:3.2,dt);m.an=D(p,m)>9?2:1}else{m.an=0;m.pa=null}})}
 function patrol(q,ms,c,dt,out,hum,pl){const b=ms[0];
-  if(q.s==0||q.idle){const wait=q.call?0:hum[2]+hum[5]?16:3;const k=S.cr.filter(k=>k.rep&&k.s<3&&S.npc[k.n].st!=12&&(k.tr||0)<3&&!S.sq.some(o=>o!=q&&o.job==k.id&&o.s)).sort((x,y)=>D(x,c)-D(y,c))[0];if(k){k.age=(k.age||0)+dt;if(k.age>wait){q.job=k.id;q.call=0;q.idle=0;k.tr=(k.tr||0)+1;go(q,k.x,k.z,20,0);if(k.tr==1)ph(out,b,any(['استلمنا بلاغ ','معنا بلاغ ','طالعين على بلاغ '])+KIND[k.k]+any(['، دقايق ونوصل','، بالطريق','']))}}
+  if(q.s==0||q.idle){const wait=q.call?0:hum[2]+hum[5]?16:3;const k=S.cr.filter(k=>k.rep&&k.s<3&&S.npc[k.n].st!=12&&(k.tr||0)<3&&!S.sq.some(o=>o!=q&&o.s&&(o.job==k.id||o.gid==k.g||S.cr.find(c=>c.id==o.job)?.g==k.g))).sort((x,y)=>D(x,c)-D(y,c))[0];if(k){k.age=(k.age||0)+dt;if(k.age>wait){q.job=k.id;q.call=0;q.idle=0;k.tr=(k.tr||0)+1;go(q,k.x,k.z,20,0);if(k.tr==1)ph(out,b,any(['استلمنا بلاغ ','معنا بلاغ ','طالعين على بلاغ '])+KIND[k.k]+any(['، دقايق ونوصل','، بالطريق','']))}}
     else if(q.idle&&q.t>12){q.idle=0;goHome(q)}return}
   const pr=S.npc.find(n=>n.st==7&&ms.some(m=>m.id==n.o));if(pr){const h=ms.find(m=>m.id==pr.o);if(!q.hold){q.hold=S.t;ph(out,h,any(['مسكناه! نبي سيارة النقل','المتهم مكلبش، أرسلوا النقل','تم القبض عليه، ننتظر النقل']))}for(const m of ms){m.an=0;if(m!=h)hold(m,h.x+1.6,h.z+1,Math.atan2(pr.x-m.x,pr.z-m.z),dt)}if(!ferryOn(pl)||S.t-q.hold>80){q.hold=0;goHome(q)}return}q.hold=0;
-  const k=S.cr.find(k=>k.id==q.job),n=k&&S.npc[k.n];if(!k||k.s>=3||n.st==7||n.st==8){q.idle=1;q.t=0;for(const m of ms)m.an=0;return}
-  if(n.st==12||D(n,b)>70||q.t>55){if(q.t>55||n.st==12){q.idle=1;q.job=0;q.t=0;for(const m of ms)m.an=0}else go(q,n.x,n.z,20,0);return}
+  const j0=S.cr.find(k=>k.id==q.job)||S.cr.find(k=>k.g==q.gid&&k.s<3);if(!j0){q.idle=1;q.t=0;q.gid=0;for(const m of ms)m.an=0;return}q.gid=j0.g;
+  const G=S.cr.filter(k=>k.g==j0.g&&k.s<3&&![7,8,12].includes(S.npc[k.n].st)),n=G.map(k=>S.npc[k.n]).filter(n=>ms.some(m=>see(m,n,D(m,n)<12?14:40))).sort((x,y)=>D(x,b)-D(y,b))[0];
+  if(!n){if(q.t>38||!G.length&&q.t>6){q.idle=1;q.job=0;q.gid=0;q.t=0;for(const m of ms)m.an=0;return}if(D(j0,b)>62){go(q,j0.x,j0.z,20,0);return}
+    ms.forEach((m,i)=>{if(!m.sx||D({x:m.sx,z:m.sz},m)<2.5||(m.st0=(m.st0||0)+dt)>7){m.st0=0;const r=Math.min(26,(j0.kr??12)+6),a=rnd()*6.283;m.sx=j0.x+Math.cos(a)*r*rnd();m.sz=j0.z+Math.sin(a)*r*rnd()}to(m,m.sx,m.sz,3.4,dt);m.an=2});return}
+  q.t=Math.min(q.t,20);q.job=S.cr.find(k=>k.n==n.i)?.id??q.job;
   nab(n,ms,dt,out)}
-const nab=(n,ms,dt,out)=>{ms.forEach((m,i)=>{const d=D(n,m);if(n.st==7)return;if(d<1.8&&[3,4,5,6,1].includes(n.st)){m.an=4;if((m.g=(m.g||0)+dt)>.5){m.g=0;arrest(n,m,out)}return}m.g=0;
+const nab=(n,ms,dt,out)=>{ms.forEach((m,i)=>{const d=D(n,m);if(n.st==7)return;if(d<1.8&&[3,4,5,6,1].includes(n.st)){m.an=4;if((m.g=(m.g||0)+dt)>(n.st==5?1.3:.7)){m.g=0;if(n.st==5&&rnd()<(n.arm?.45:.25))n.stam=Math.max(0,(n.stam??1)-.3);else arrest(n,m,out)}return}m.g=0;
     if(n.arm&&see(m,n,14)&&d>4){m.an=3;m.r=Math.atan2(n.x-m.x,n.z-m.z);fire(m,n,dt,out);if(n.st!=5)return}
     const e=i&&d>6?3.5:0;to(m,n.x+Math.sin(n.r)*e,n.z+Math.cos(n.r)*e,n.stam>0?5.5:5.9,dt);m.an=2})};
-function fire(b,n,dt,out){if((b.gt=(b.gt??.9)-dt)>0)return;b.gt=1.1+rnd()*.7;const h=rnd()<.5;out('shot',Math.round(b.x*10),Math.round(b.z*10),Math.round((n.x+(h?0:rnd()-.5))*10),Math.round((n.z+(h?0:rnd()-.5))*10));if(h)shot(n,b,out)}
+function fire(b,n,dt,out){if((b.gt=(b.gt??.9)-dt)>0)return;b.gt=1.1+rnd()*.7;const h=rnd()<.42;out('shot',Math.round(b.x*10),Math.round(b.z*10),Math.round((n.x+(h?0:rnd()-.5))*10),Math.round((n.z+(h?0:rnd()-.5))*10));if(h)shot(n,b,out)}
 function checkpoint(q,ms,c,dt,out,hum,pl){let cp=S.cp.find(p=>p.by=='bot'+q.i);
   if(q.s==0){if(cp)S.cp=S.cp.filter(p=>p!=cp);const k=S.cr.find(k=>k.rep&&k.s<3&&k.id!=q.job&&!S.sq.some(o=>o!=q&&o.role==1&&o.job==k.id));const w=q.want;if(k||w){q.job=k?.id;q.want=null;const s=w||street(k.x,k.z,22);S.cp.unshift({...s,by:'bot'+q.i,on:0,t:100});go(q,s.x,s.z,9,0);ph(out,ms[0],w?'أبشر، جايين نحط نقطة تفتيش':any(['بنقفل الشارع القريب من البلاغ ونفتّش','رايحين نحط نقطة تفتيش قبل لا يهرب بسيارة']))}return}
   if(!cp){goHome(q);return}cp.on=1;cp.t-=dt;
@@ -118,7 +123,7 @@ function checkpoint(q,ms,c,dt,out,hum,pl){let cp=S.cp.find(p=>p.by=='bot'+q.i);
 // ambulance crews: go to whoever is down, treat players on the spot, carry officers to hospital
 export const hurtList=pl=>[...S.bot.filter(b=>b.on&&b.dn&&!(b.amb>=0)),...[...pl.values()].filter(p=>p.on&&p.dn)];
 const mname=q=>S.bot[q.m[0]].name,am=(out,q,t,to='*')=>out('am',to,mname(q),t);
-function medic(q,ms,c,dt,out,pl){const L=hurtList(pl),other=S.sq.find(o=>o.role==6&&o!=q);
+function medic(q,ms,c,dt,out,pl){const L=hurtList(pl),other=S.sq.find(o=>o.role==7&&o!=q);
   if(q.s==0){for(const p of S.bot)if(p.dn&&p.amb==q.i){p.dn=0;p.hid=0;p.amb=-1;p.hp=null;p.an=0;const h=post(p);p.x=h.x;p.z=h.z;p.pa=null}
     const k=S.call;if(k){S.call=null;q.n=0;q.idle=0;go(q,k.x,k.z,11,0);return}
     const n=L.filter(p=>!(other.s&&!other.home&&Math.hypot(other.x-p.x,other.z-p.z)<45&&L.length<4)).sort((x,y)=>D(x,c)-D(y,c))[0];if(!n)q.see=0;else if((q.see=(q.see||0)+dt)>7){q.see=0;q.n=0;q.idle=0;go(q,n.x,n.z,11,0);am(out,q,'وصلنا بلاغ عن مصاب، طالعين له الحين')}return}
@@ -126,7 +131,7 @@ function medic(q,ms,c,dt,out,pl){const L=hurtList(pl),other=S.sq.find(o=>o.role=
   ms.forEach((m,i)=>{const n=near.slice().sort((x,y)=>D(x,m)-D(y,m))[Math.min(i,near.length-1)];if(!n){hold(m,c.x-Math.cos(c.r)*2-Math.sin(c.r)*i*1.4,c.z+Math.sin(c.r)*2-Math.cos(c.r)*i*1.4,c.r,dt);m.tr=0;return}busy=true;
     if(D(n,m)<1.9){m.an=4;m.pa=null;m.try=0;m.r=turn(m.r,Math.atan2(n.x-m.x,n.z-m.z),dt*7);if((m.tr=(m.tr||0)+dt)>3.6){m.tr=0;q.n++;if(n.bot){n.amb=q.i;n.hid=1}else{n.dn=0;out('heal',n.id)}}}else{to(m,n.x,n.z,4.6,dt);m.an=2;m.try=(m.try||0)+dt;if(m.try>9&&D(n,m)<6||m.try>25){m.try=0;m.x=n.x+.9;m.z=n.z}}});
   if(q.t>150){goHome(q);return}if(busy)q.idle=0;else if((q.idle=(q.idle||0)+dt)>3.5){q.idle=0;const f=L.sort((x,y)=>D(x,c)-D(y,c))[0];if(f&&q.n<5)go(q,f.x,f.z,11,0);else{am(out,q,q.n?'خلصنا، عالجنا '+q.n+' وراجعين للمستشفى':'ما لقينا مصابين، راجعين');goHome(q)}}}
-function amb(p,type,out,pl){const L=hurtList(pl),Q=S.sq.filter(q=>q.role==6),fr=Q.find(q=>q.s==0),say=(q,t)=>setTimeout(()=>am(out,q||Q[0],t,p.id),600+rnd()*500),eta=(q,x,z)=>Math.max(5,Math.round(Math.hypot(S.cars[q.car].x-x,S.cars[q.car].z-z)/5/5)*5+(q.s==0?15:0));
+function amb(p,type,out,pl){const L=hurtList(pl),Q=S.sq.filter(q=>q.role==7),fr=Q.find(q=>q.s==0),say=(q,t)=>setTimeout(()=>am(out,q||Q[0],t,p.id),600+rnd()*500),eta=(q,x,z)=>Math.max(5,Math.round(Math.hypot(S.cars[q.car].x-x,S.cars[q.car].z-z)/5/5)*5+(q.s==0?15:0));
   if(type=='come'){const near=L.filter(o=>Math.hypot(o.x-p.x,o.z-p.z)<60);S.call={x:p.x,z:p.z};if(!fr)return say(null,'كل سياراتنا في مهمات الحين. سجلت موقعك وأول سيارة تفضى تجيك');return say(fr,near.length?'استلمت، عندكم '+near.length+' مصابين. نوصلكم خلال '+eta(fr,p.x,p.z)+' ثانية تقريبًا، لا تحركونهم':'تمام، جايين لموقعك خلال '+eta(fr,p.x,p.z)+' ثانية تقريبًا')}
   if(type=='where'){for(const q of Q)say(q,q.s==0?(S.call&&q==fr?'جهزنا السيارة وطالعين لكم الحين':'واقفين عند المستشفى وجاهزين'):q.home?'راجعين للمستشفى':q.s==3?'في الموقع ونعالج المصابين':'بالطريق، باقي '+eta(q,q.x,q.z)+' ثانية تقريبًا');return}
   if(type=='count')return say(fr,L.length?'المصابين الحين '+L.length+': '+L.slice(0,4).map(o=>o.name).join('، '):'الحمدلله، ما فيه مصابين مسجلين عندنا');
@@ -144,9 +149,9 @@ function swat(q,ms,c,dt,out,hum,pl){const r=S.raid;
 const slot=k=>({x:spots.desk.x,z:spots.desk.z+k*1.25});
 function desk(dt,pl,out,hum){const v=S.npc.filter(n=>n.st==14).sort((a,b)=>a.vo-b.vo);nv-=dt;
   if(nv<0){nv=hum[0]?9+rnd()*9:26+rnd()*20;if(v.length<4){const n=S.npc.filter(n=>n.st==0&&n.keep==null&&![...pl.values()].some(p=>p.on&&D(p,n)<20)).sort((a,b)=>D(a,spots.desk)-D(b,spots.desk))[0];if(n){n.st=14;n.vo=S.t;n.pa=null;n.q=ri(CASES.length);n.at=0;n.life=0}}}
-  S.vn=-1;S.vq=-1;v.forEach((n,k)=>{n.life+=dt;const s=slot(k);if(Math.hypot(n.x-s.x,n.z-s.z)>.5){n.mv=1;to(n,s.x,s.z,1.9,dt)}else{n.pa=null;n.mv=0;n.r=turn(n.r,Math.PI,dt*6);if(k==0){if(!n.at){n.at=1;n.life=0;out('say',n.i,CASES[n.q][0])}S.vn=n.i;S.vq=n.q;const b=S.bot[0].on?S.bot[0]:S.bot[1];if(b.on&&n.life>(hum[0]?22:7)){serve(n,CASES[n.q][1],b,pl,out)}}}
+  S.vn=-1;S.vq=-1;v.forEach((n,k)=>{n.life+=dt;const s=slot(k);if(Math.hypot(n.x-s.x,n.z-s.z)>.5){n.mv=1;to(n,s.x,s.z,1.9,dt)}else{n.pa=null;n.mv=0;n.r=turn(n.r,Math.PI,dt*6);if(k==0){if(!n.at){n.at=1;n.life=0;out('say',n.i,CASES[n.q][0])}S.vn=n.i;S.vq=n.q;const b=S.bot[0];if(b.on&&n.life>(hum[0]?22:7)){serve(n,CASES[n.q][1],b,pl,out)}}}
     if(n.life>(n.at?50:110)){n.st=0;n.pa=null;n.g=near(n.x,n.z);if(n.at&&hum[0])out('say',n.i,'طولتوا علي، بمشي')}});
-  for(const i of[0,1]){const b=S.bot[i];if(b.on){const h=post(b);hold(b,h.x,h.z,0,dt)}}}
+  for(const i of[0]){const b=S.bot[i];if(b.on){const h=post(b);hold(b,h.x,h.z,0,dt)}}}
 function serve(n,o,p,pl,out){const k=CASES[n.q][1],ok=k==o;n.st=0;n.pa=null;n.g=near(n.x,n.z);out('say',n.i,ok?['مشكورين ما قصرتوا','الله يعطيكم العافية'][ri(2)]:'مو هذا اللي أبيه…');if(!p.bot)out('pts',p.id,ok?70:-20,ok?'تصرف صحيح مع المراجع':'تصرف غلط مع المراجع');
   if(ok&&k==0)crime(pl);if(ok&&k==1&&startRaid(pl,out))nr=130;if(ok&&p.bot&&k<2)ph(out,p,k?'وصلنا بلاغ عن مسلحين، حوّلته للتدخل السريع':'مراجع بلّغ عن سرقة، حوّلته للدورية')}
 // ---- what players ask of this part
@@ -156,6 +161,7 @@ export function botAct(p,a,out,pl){switch(a[0]){
   case'breach':if(S.raid&&D(p,{x:dens[S.raid.den].dx,z:dens[S.raid.den].dz})<4)breach(out);break;
   case'serve':{const n=S.npc[S.vn];if(n&&p.role===0&&D(p,spots.desk)<6)serve(n,a[1]|0,p,pl,out);break}
   case'amb':amb(p,String(a[1]),out,pl);break;
+  case'clue':case'where':case'accuse':caseAct(p,a,out);break;
   case'phone':phone(p,String(a[1]),a[2]?(k,...v)=>k=='ph'?0:out(k,...v):out,pl);break}
   S.cp=S.cp.filter(q=>q.by.startsWith('bot')||pl.get(q.by)?.on)}
 const nz=s=>s.replace(/[\u064B-\u0652ـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
@@ -165,10 +171,10 @@ const PLACES=()=>[...shops.map(q=>[q.name,q.fx,q.fz]),...dens.map(d=>[d.name,d.o
 const findPlace=s=>{let b=null,bs=0;for(const q of PLACES()){let k=0;for(const w of nz(q[0]).split(' ')){const e=w.replace(/^ال/,'');if(e.length>2&&s.includes(e))k+=e.length}if(k>bs){bs=k;b=q}}return b};
 const ORD=[['raid',/(اقتحم|ادخلو|اكسرو|هجوم|اهجم)/],['cp',/((?<!ال)تفتيش|(^|\s)فتش|نقطه|حاجز|سكرو|سكر الشارع|قفلو|اقفلو)/],['follow',/(اتبع|لاحقوني|امشو معي|خلكم معي|ورا?ي)/],['chase',/(امسك|طارد|لاحق|اقبض|جيبو|الحقو ال|العصابه|الحراميه)/],['spread',/(انتشر|توزع|دوريات|لفو|جولو)/],['come',/(تعال|الحق|ساعد|دعم|فزع|محتاج|عندي|جيبو احد)/],['ferry',/(نقل|خذو|استلم|ودوه|ودوهم)/],['home',/(ارجع|انسحب|خلاص رجع|للمركز|وقفو المهمه)/],['guard',/(راقب|احرس|احمو|روح|توجه|اذهب|حاصر|طوق|وقفو|انتظرو|خلكم|ابقو|ثبتو|غطو|امنو|شوفو|شيكو)/]];
 export const orderOf=t=>{const s=nz(t);if(/(وين|(^|\s)كم |ليش|متى|\?|؟)/.test(s)&&!/(اقتح|تعال|امسك)/.test(s))return null;return ORD.find(o=>o[1].test(s))?.[0]||null};
-function phone(p,txt,out,pl){const s=nz(txt),L=S.bot.filter(b=>b.on&&!b.dn&&b.role<6);if(!L.length)return;const by=L.find(b=>s.includes(nz(b.name))),R=r=>L.find(b=>b.role==r);
+function phone(p,txt,out,pl){const s=nz(txt),L=S.bot.filter(b=>b.on&&!b.dn&&b.role!=7);if(!L.length)return;const by=L.find(b=>s.includes(nz(b.name))),R=r=>L.find(b=>b.role==r);
   const later=(b,t,d=350)=>b&&setTimeout(()=>ph(out,b,t),d+rnd()*350),busyQ=q=>S.npc.some(n=>(n.st==8&&n.car==q.car)||n.st==7&&q.m.some(i=>S.bot[i].id==n.o));
   // which crews take the order: a named officer's crew, a named branch, or every free patrol
-  let F=S.sq.filter(q=>cop(q)&&mem(q).length);const all=/(كلكم|كل |جميع|الكل|كلهم)/.test(s),any3=S.sq.filter(q=>[1,2,3,5].includes(q.role)&&mem(q).length),nm=by&&any3.filter(q=>q.m.includes(by.i));if(nm?.length)F=nm;else if(/(اقتحام|تدخل)/.test(s))F=any3.filter(q=>q.role==3);else if(/(مفتش|التفتيش)/.test(s))F=any3.filter(q=>q.role==1);else if(all)F=any3;else if(/(سري|مباحث)/.test(s))F=F.filter(q=>q.role==5);else if(/(دوري)/.test(s)&&!/دوريات/.test(s))F=F.filter(q=>q.role==2);
+  let F=S.sq.filter(q=>cop(q)&&mem(q).length);const all=/(كلكم|كل |جميع|الكل|كلهم)/.test(s),any3=S.sq.filter(q=>[1,2,3,5,6].includes(q.role)&&mem(q).length),nm=by&&any3.filter(q=>q.m.includes(by.i));if(nm?.length)F=nm;else if(/(اقتحام|تدخل)/.test(s))F=any3.filter(q=>q.role==3);else if(/(مفتش|التفتيش)/.test(s))F=any3.filter(q=>q.role==1);else if(all)F=any3;else if(/(باحث|محقق|جنائي)/.test(s))F=any3.filter(q=>q.role==6);else if(/(سري|مباحث)/.test(s))F=F.filter(q=>q.role==5);else if(/(دوري)/.test(s)&&!/دوريات/.test(s))F=F.filter(q=>q.role==2);
   const by2=q=>q.meet&&q.meet!=p.id&&pl.get(q.meet)?.on;if(!nm?.length&&!all&&F.length&&F.every(by2)){const x=any3.filter(q=>!by2(q));if(x.length)F=x}
   const lead=q=>mem(q)[0],load=q=>(q.meet&&q.meet!=p.id||q.pt?4:0)+(busyQ(q)?2:0)+(q.s?1:0),pick=n=>F.slice().sort((a,b)=>load(a)-load(b)||D(S.cars[a.car],p)-D(S.cars[b.car],p)).filter((q,i)=>!i||all||load(q)<4).slice(0,all?9:n);
   const free=q=>{if(q.role==1){S.cp=S.cp.filter(c=>c.by!='bot'+q.i);for(const o of S.cars)o.wt=0}},send=(q,x,z,o)=>{free(q);q.want=null;q.job=-1;q.idle=0;q.meet=o.id||0;q.pt=o.id?null:{x,z};if((q.s==0||q.s==3)&&D(mem(q)[0],{x,z})<38){q.s=3;q.t=0;q.home=0}else go(q,x,z,14,0);q.left=o.t},o=orderOf(txt),pc=findPlace(s);
@@ -177,15 +183,15 @@ function phone(p,txt,out,pl){const s=nz(txt),L=S.bot.filter(b=>b.on&&!b.dn&&b.ro
   if(o=='ferry'){const b=R(4);return later(b||L[0],b?waiting().length?'علم! جاي آخذهم':'علم، بس ما فيه أحد مكلبش الحين. أول ما تمسكون أجيكم':'النقل عند زميلكم')}
   if(o=='follow'){const Q=pick(1);if(!Q.length)return later(L[0],'علم! بس كلنا مصابين الحين، كلّم الإسعاف');Q.forEach((q,i)=>{send(q,p.x,p.z,{id:p.id,t:600});later(lead(q),i?'وحنا بعد معك':busyQ(q)?'علم! المتهم معنا في السيارة وجايين وراك':'علم! معك وين ما تروح',350+i*500)});return}
   if(o=='come'){const Q=pick(2);if(!Q.length)return later(L[0],'علم! بس كلنا مصابين الحين، كلّم الإسعاف');Q.forEach((q,i)=>{send(q,p.x,p.z,{id:p.id,t:75});later(lead(q),i?'وحنا جايين بعد':busyQ(q)?'علم! ركّبنا المتهم وجايينك الحين':'علم! جايينك الحين',350+i*500)});return}
-  if(o=='chase'){const g=S.cr.filter(c=>c.rep&&c.s<3&&S.npc[c.n].st!=12).sort((a,b)=>D(a,p)-D(b,p));if(!g.length){for(const q of F)q.call=1;return later(R(2)||L[0],'علم! ما فيه عصابة ظاهرة الحين، أول بلاغ نطلع له على طول')}pick(9).forEach((q,i)=>{const k=g[i%g.length];if(!cop(q)){send(q,k.x,k.z,{t:120});return}q.meet=0;q.pt=null;q.idle=0;q.job=k.id;k.tr=0;go(q,k.x,k.z,20,0);later(lead(q),i?['وحنا من الجهة الثانية','معكم، بنطوقهم','بالطريق'][i%3]:'علم! طالعين على '+(GANG[g[0].gn]||'العصابة')+' وما نرجع إلا فيهم',350+i*450)});return}
+  if(o=='chase'){const g=S.cr.filter(c=>c.rep&&c.s<3&&S.npc[c.n].st!=12).sort((a,b)=>D(a,p)-D(b,p));if(!g.length){for(const q of F)q.call=1;return later(R(2)||L[0],'علم! ما فيه عصابة ظاهرة الحين، أول بلاغ نطلع له على طول')}pick(9).forEach((q,i)=>{const k=g[i%g.length];if(!cop(q)){send(q,k.x,k.z,{t:120});return}q.meet=0;q.pt=null;q.idle=0;q.job=k.id;k.tr=0;go(q,k.x,k.z,20,0);later(lead(q),i?['وحنا من الجهة الثانية','معكم، بنطوقهم','بالطريق'][i%3]:'علم! طالعين على '+(S.int[g[0].gn]>0?GANG[g[0].gn]:'العصابة')+' وما نرجع إلا فيهم',350+i*450)});return}
   if(o=='spread'){const Q=pick(9),pts=[[1,1],[4,1],[1,4],[4,4],[3,5]];Q.forEach((q,i)=>{const[a,b]=pts[i%5];send(q,bm(a)+20,rc(b),{t:120})});return later(Q[0]?lead(Q[0]):L[0],Q.length?'علم! توزعنا '+Q.length+' فرق على أحياء المدينة':'علم، أول ما نفضى ننتشر')}
-  if(o=='home'){for(const q of S.sq)if((q.s==3||q.s==2&&!q.home)&&q.role!=6){q.meet=0;q.pt=null;q.left=null;q.job=0;q.idle=0;if(q.role==1)S.cp=S.cp.filter(c=>c.by!='bot'+q.i);if(q.role!=3||!S.raid)goHome(q)}return later(by||L[0],'علم! الكل راجع للمركز')}
+  if(o=='home'){for(const q of S.sq)if((q.s==3||q.s==2&&!q.home)&&q.role!=7){q.meet=0;q.pt=null;q.left=null;q.job=0;q.idle=0;if(q.role==1)S.cp=S.cp.filter(c=>c.by!='bot'+q.i);if(q.role!=3||!S.raid)goHome(q)}return later(by||L[0],'علم! الكل راجع للمركز')}
   if(o=='guard'||pc&&!/(وين|(^|\s)كم |\?|؟)/.test(s)){const at=pc||['موقعك',p.x,p.z],Q=pick(1);if(!Q.length)return later(L[0],'علم! بس كلنا مصابين الحين، كلّم الإسعاف');Q.forEach((q,i)=>{send(q,at[1],at[2],{t:150});later(lead(q),i?'وحنا نغطي الجهة الثانية':pc?'علم! رايحين '+pc[0]+' ونبلغك بأي شي':'علم! نأمّن موقعك وما نتحرك منه',350+i*450)});return}
-  if(/(بلاغ|سرق|حرامي|مهم|وضع)/.test(s)){const c=S.cr.filter(c=>c.rep&&c.s<3).filter((q,i,l)=>l.findIndex(o=>o.g==q.g)==i);return later(R(0)||L[0],c.length?'عندنا '+c.map(c=>(GANG[c.gn]||'')+': '+KIND[c.k]+' '+where(c)).slice(0,2).join('، و'):S.raid?'فيه '+S.raid.left+' مسلحين في '+dens[S.raid.den].name:'ما فيه بلاغات الحين، المدينة هادية')}
+  if(/(بلاغ|سرق|حرامي|مهم|وضع)/.test(s)){const c=S.cr.filter(c=>c.rep&&c.s<3).filter((q,i,l)=>l.findIndex(o=>o.g==q.g)==i);return later(R(0)||L[0],c.length?'عندنا '+c.map(c=>(S.int[c.gn]>0?GANG[c.gn]:'ملثمين')+': '+KIND[c.k]+' '+where(c)).slice(0,2).join('، و'):S.raid?'فيه '+S.raid.left+' مسلحين في '+dens[S.raid.den].name:'ما فيه بلاغات الحين، المدينة هادية')}
   if(/(مصاب|تعبان|اسعاف|طايح)/.test(s))return later(by||L[0],'كلّم الإسعاف من تطبيق المكالمات في جوالك، يجونك على طول');
-  if(/(وين|مكانكم|موقعكم)/.test(s)){[2,5,1,3,4].map(r=>by&&by.role!=r?null:R(r)).filter(Boolean).forEach((b,i)=>later(b,'أنا '+where(b),350+i*500));return}
+  if(/(وين|مكانكم|موقعكم)/.test(s)){[2,5,1,3,4,6].map(r=>by&&by.role!=r?null:R(r)).filter(Boolean).forEach((b,i)=>later(b,'أنا '+where(b),350+i*500));return}
   const g=[[/(سلام|هلا|مرحب)/,['وعليكم السلام يا قائد','هلا والله بالقائد']],[/(كيف|شلون|اخبار)/,['بخير، ننتظر أوامرك','تمام يا قائد، والدوام ماشي']],[/(شكر|كفو|مشكور|بطل|ممتاز)/,['كفو عليك أنت','واجبنا يا قائد']],[/(جوع|قهوه|اكل)/,['قهوة المزاج على حسابك؟','مطعم البخاري بعد الدوام']],[/(هه|ضحك|نكت)/,['ههههه والله إنك فاضي','هههه ركّز في الدوام']]].find(q=>q[0].test(s));
   if(g)return later(by||L[ri(L.length)],g[1][ri(g[1].length)]);
   if(/(^|\s)\S{2,}وا?(\s|$)/.test(s)){const Q=pick(1);if(Q.length){send(Q[0],p.x,p.z,{id:p.id,t:180});return later(lead(Q[0]),'علم! جايينك الحين وننفذ معك في الموقع')}}
 later(by||L[0],'وضّح الأمر يا قائد وننفذ على طول: تعالوا عندي، اتبعوني، امسكوا العصابة، سكّروا الشارع، راقبوا البنك، انتشروا، اقتحموا')}
-export function botTakeOver(){for(const q of S.sq){const c=S.cars[q.car];Object.assign(q,{s:0,t:0,pa:null,job:0,idle:0,meet:0,home:0,pt:null,left:null,call:0});if(mem(q).length){c.x=c.hx;c.z=c.hz;c.r=c.hr;c.d='';c.v=0;c.P=c.R=null}q.on=0}for(const b of S.bot){b.hid=0;b.dn=0;b.hp=null;b.amb=-1;const h=post(b);b.x=h.x;b.z=h.z;b.pa=null}for(const n of S.npc)if(isBot(n.o)){n.o='';place(n)}for(const d of dens)setDoor(d.i,0);nr=40;nv=8}
+export function botTakeOver(){caseTakeOver();for(const q of S.sq){const c=S.cars[q.car];Object.assign(q,{s:0,t:0,pa:null,job:0,idle:0,meet:0,home:0,pt:null,left:null,call:0});if(mem(q).length){c.x=c.hx;c.z=c.hz;c.r=c.hr;c.d='';c.v=0;c.P=c.R=null}q.on=0}for(const b of S.bot){b.hid=0;b.dn=0;b.hp=null;b.amb=-1;const h=post(b);b.x=h.x;b.z=h.z;b.pa=null}for(const n of S.npc)if(isBot(n.o)){n.o='';place(n)}for(const d of dens)setDoor(d.i,0);nr=40;nv=8}
