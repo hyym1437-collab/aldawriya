@@ -1,6 +1,6 @@
 # الدورية
 
-لعبة شرطة ثلاثية الأبعاد تشتغل في المتصفح، لحالك أو مع أصحابك. لعبة HUSSAIN.
+لعبة شرطة ثلاثية الأبعاد تشتغل في المتصفح، لحالك أو مع أصحابك. ألعاب ويب ممتعة.
 
 An open-world police patrol game for the browser. Rooms connect players directly with WebRTC (PeerJS); there is no game server.
 
